@@ -54,7 +54,7 @@ function connectDNA(w,ticket){
  let revision=null,busy=false;
  const valid=()=>ticket===epoch&&w===val('spaces');
  const changed=()=>{if(valid())void dna.emit('remote');};
- const poll=async()=>{if(!valid()||busy||document.hidden)return;busy=true;try{const {data,error}=await raw.from('dna_revisions').select('revision').eq('workspace_id',w).maybeSingle();if(error||!valid())return;const next=data?.revision??null;if(next!==revision){revision=next;changed();}}finally{busy=false;}};
+ const poll=async()=>{if(!valid()||busy||document.hidden)return;busy=true;try{const {data,error}=await raw.from('dna_revisions').select('revision').eq('workspace_id',w).order('revision',{ascending:false}).limit(1).maybeSingle();if(error||!valid())return;const next=data?.revision??null;revision=next;changed();}finally{busy=false;}};
  dnaChannel=raw.channel('dna:'+w).on('postgres_changes',{event:'UPDATE',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).on('postgres_changes',{event:'INSERT',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).subscribe(state=>{if(state==='SUBSCRIBED')changed();});
  dnaPoll=setInterval(()=>poll().catch(()=>{}),30000);void poll().catch(()=>{});
 }
