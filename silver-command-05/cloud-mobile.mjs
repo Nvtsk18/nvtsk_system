@@ -35,7 +35,7 @@ export function setupMobile(el) {
     ['learnView','Learning','grid','Прогноз и фактические данные',['timeView','adaptiveView']],
     ['adaptiveView','Adaptive','grid','Готовность Case',['resourceView','teamPassport']]
   ];
-  function openPassport(id){const p=passports.find(x=>x[0]===id);if(!p)return;show(p[2]);const target=el(id).closest('.dna-passport')||el(id).closest('section');target.scrollIntoView({block:'start'});}
+  function openPassport(id){const p=passports.find(x=>x[0]===id);if(!p)return;const node=el(id);if(!node)return;const tab=Object.keys(sections).find(k=>sections[k].some(section=>section.contains(node)))||p[2];show(tab);const target=node.closest('.dna-passport')||node.closest('section')||node;target.scrollIntoView({block:'start'});}
   for(const [id,name,tab,description,links] of passports){
     const card=document.createElement('details');card.className='dna-center-card';
     const heading=document.createElement('summary');heading.textContent=name+' DNA';card.append(heading);
