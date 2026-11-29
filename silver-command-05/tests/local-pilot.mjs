@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+
+const base = new URL(process.env.API_URL || 'http://127.0.0.1:54321');
+assert.ok(['localhost','127.0.0.1','[::1]'].includes(base.hostname), 'Local Supabase only');
+const key = process.env.ANON_KEY;
+assert.ok(key, 'Local public API key is required');
+async function request(path, session, payload, method = 'POST', fileType) {
+  const response = await fetch(new URL(path, base), {
+    method, redirect:'error',
+    headers:{apikey:key, Authorization:'Bearer '+(session?.access_token || key),
+      'Content-Type':fileType || 'application/json'},
+    body:payload===undefined ? undefined : fileType ? payload : JSON.stringify(payload)
+  });
+  const body=await response.text();
+  if(!response.ok)throw Error(path+' HTTP '+response.status+' '+body.slice(0,350));
+  return body ? JSON.parse(body) : null;
+}
+const id=()=>crypto.randomUUID();
+const password='Pilot-'+id();
+async function signup(label){
+  const email=label+'-'+id()+'@example.test';
+  const session=await request('/auth/v1/signup',null,{email,password});
+  assert.ok(session.access_token && session.user.id,'Local signup must return an authenticated session');
+  return session;
+}
+const rpc=(s,name,args={})=>request('/rest/v1/rpc/'+name,s,args);
+const owner=await signup('owner'), worker=await signup('worker'), manager=await signup('manager'), outsider=await signup('other');
+const w=await rpc(owner,'create_workspace',{p_name:'Pilot QA'});
+for(const [s,role] of [[worker,'member'],[manager,'manager']]){
+  const invite=await rpc(owner,'invite_member',{p_workspace:w,p_email:s.user.email,p_role:role});
+  assert.equal(await rpc(s,'accept_invite',{p_invite:invite}),w);
+}
+const ownSpaces=await request('/rest/v1/workspaces?select=id',outsider,undefined,'GET');
+assert.equal(ownSpaces.some(row=>row.id===w),false);
+const team=await rpc(owner,'team_create',{w,n:'PV'});
+await rpc(owner,'team_membership',{t:team,u:worker.user.id,active:true});
+const c=id(), shard=id(), op=id();
+const create={p_workspace:w,p_operation:op,p_command:'case',p_payload:{id:c,budget:100000}};
+await Promise.all([rpc(owner,'sync_operation',create),rpc(owner,'sync_operation',create)]);
+await rpc(worker,'grid_set_availability',{w,skills:['PV'],minutes:480});
+const candidates=await rpc(owner,'grid_candidates',{c,required_skills:['PV'],required_minutes:120});
+assert.ok(candidates.some(row=>row.user_id===worker.user.id && row.status==='candidate'));
+const deal=await rpc(owner,'create_agreement',{p_case:c,p_party:worker.user.id,p_kind:'base',
+  p_terms:{mode:'fixed',amount_cents:25000,scope:'PV Montage'}});
+await rpc(worker,'accept_agreement',{p_id:deal,p_version:1});
+await rpc(owner,'assign_case_team',{c,t:team});
+await rpc(owner,'tx_create_shard',{p_case:c,p_id:shard,p_member:worker.user.id,p_value:25000});
+const forecast=await rpc(owner,'team_forecast',{c,t:team,k:'PV',u:2,m:120});
+await rpc(owner,'stock_add',{w,k:'rail',u:'pcs',q:4});
+await rpc(owner,'reserve_material',{i:id(),c,k:'rail',q:2});
+const log=id();
+await rpc(worker,'log_work',{i:log,s:shard,d:new Date().toISOString().slice(0,10),m:120});
+await rpc(manager,'confirm_work',{i:log});
+const evidence=await rpc(worker,'register_evidence',{p_case:c,p_shard:shard,p_filename:'roof.webp'});
+const photo=await readFile(new URL('../art/roof.webp',import.meta.url));
+await request('/storage/v1/object/nvtsk-evidence/'+evidence,worker,photo,'POST','image/webp');
+assert.ok((await rpc(worker,'list_evidence',{p_case:c})).some(row=>row.id===evidence && row.shard_id===shard && row.uploader===worker.user.id));
+const advance=(session,action,extra={})=>rpc(session,'tx_advance_shard',{p_id:shard,p_action:action,...extra});
+await advance(worker,'submit',{p_evidence:[evidence]});
+await advance(manager,'master_accept');
+await advance(owner,'client_accept',{p_tag:'HAND'});
+const pay=id();
+await rpc(owner,'record_payment',{p_id:pay,p_shard:shard,p_amount:25000});
+await rpc(worker,'confirm_payment',{p_id:pay});
+assert.equal(Number(await rpc(owner,'my_creator_merit')),250);
+const company=await rpc(owner,'company_dna',{w});
+assert.equal(Number(company.merit.HAND),250);
+assert.equal(Number(company.confirmed_hours),2);
+assert.equal(Number(company.teams.find(t=>t.id===team).merit.HAND),250);
+await rpc(owner,'learning_confirm_result',{f:forecast,u:2});
+const history=await rpc(owner,'learning_history',{w});
+assert.equal(Number(history.forecasts.find(f=>f.id===forecast).result.actual_minutes),120);
+await request('/auth/v1/logout',worker);
+const again=await request('/auth/v1/token?grant_type=password',null,{email:worker.user.email,password});
+const snap=await rpc(again,'workspace_snapshot',{p_workspace:w});
+assert.deepEqual(snap.shards.map(s=>s.status),['accepted']);
+assert.equal(snap.merit.length,1);
+assert.equal(Number(snap.merit[0].amount_cents),25000);
+console.log('Local Auth, workspaces, Grid, agreements, real Storage, acceptance, ledger, payment, DNA, Learning and re-login passed.');

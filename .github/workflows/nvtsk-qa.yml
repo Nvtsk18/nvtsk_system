@@ -39,8 +39,20 @@ jobs:
           if [ ! -f supabase/config.toml ]; then supabase init; fi
           supabase start
           supabase db reset --local --no-seed
-      - name: Schema initialization completed
-        run: echo 'API integration tests pending; schema reset is not an end-to-end test'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run isolated pilot through Auth, RPC and private Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          config="$(mktemp)"
+          trap 'rm -f "$config"' EXIT
+          supabase status -o env > "$config"
+          set -a
+          source "$config"
+          set +a
+          node silver-command-05/tests/local-pilot.mjs
       - name: Stop local services
         if: always()
         run: supabase stop --no-backup
