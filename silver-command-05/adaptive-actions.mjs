@@ -13,6 +13,6 @@ return actions;
 export async function confirmAction(action,context,handlers,confirm){
 if(!context.caseId||!context.workspace)throw Error("Case required");
 if(!await confirm(action))return {status:"cancelled"};
-const handler=handlers[action.kind];if(!handler)throw Error("Unsupported action");
+const handler=Object.prototype.hasOwnProperty.call(handlers,action.kind)?handlers[action.kind]:null;if(typeof handler!=="function")throw Error("Unsupported action");
 await handler(action,context);return {status:"opened"};
 }
