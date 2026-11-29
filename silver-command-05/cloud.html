@@ -33,14 +33,17 @@ bind("match",async()=>{const b=new Date(),e=new Date(b.getTime()+86400000);el("g
 bind("pay",async()=>{const id=crypto.randomUUID();await api.finance.payment(id,val("shardid"),Number(val("amount")));el("paymentid").value=id;});
 bind("confirm",()=>api.finance.confirm(val("paymentid")));
 bind("finance",async()=>{el("financial").textContent=JSON.stringify(await api.finance.summary(val("caseid")),null,2);});
-let dialogEpoch=0;
+let dialogEpoch=0, channel=null, channelId=null, polling=null;
+function stopLive(){if(channel)raw.removeChannel(channel);channel=null;channelId=null;if(polling)clearInterval(polling);polling=null;}
+function live(){const d=val("dialogs");if(d===channelId)return;stopLive();if(!d)return;channelId=d;const refreshLive=()=>{if(channelId===d&&!document.hidden)messages().catch(e=>status(e.message));};channel=raw.channel("dialog:"+d,{config:{private:true}}).on("broadcast",{event:"changed"},refreshLive).subscribe();polling=setInterval(refreshLive,15000);}
+raw.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")stopLive();});
 async function messages(){const epoch=++dialogEpoch,d=val("dialogs"),w=val("spaces");el("messages").replaceChildren();if(!d)return;const rows=await api.chat.messages(d);if(epoch!==dialogEpoch||d!==val("dialogs")||w!==val("spaces"))return;for(const m of rows){const p=document.createElement("p");p.textContent=m.body;el("messages").append(p);}for(const m of rows){await api.chat.read(m.id);}el("unread").textContent=String(await api.chat.unread());}
-async function dialogs(){const w=val("spaces");const rows=await api.chat.dialogs();if(w!==val("spaces"))return;const old=val("dialogs");el("dialogs").replaceChildren();for(const d of rows.filter(x=>x.workspace_id===w)){const o=document.createElement("option");o.value=d.id;o.textContent=d.shard_id?"Shard "+d.shard_id.slice(0,8):d.case_id?"Case "+d.case_id.slice(0,8):"Диалог";el("dialogs").append(o);}if([...el("dialogs").options].some(o=>o.value===old))el("dialogs").value=old;await messages();}
-bind("newdialog",async()=>{const w=val("spaces"),c=val("caseid"),s=val("context")==="shard"?val("shardid"):null;if(!c||!val("member")||(val("context")==="shard"&&!s))throw Error("Выберите объект и участника");const id=await api.chat.create(w,[val("member")],c,s);await dialogs();el("dialogs").value=id;await messages();});
+async function dialogs(){const w=val("spaces");const rows=await api.chat.dialogs();if(w!==val("spaces"))return;const old=val("dialogs");el("dialogs").replaceChildren();for(const d of rows.filter(x=>x.workspace_id===w)){const o=document.createElement("option");o.value=d.id;o.textContent=d.shard_id?"Shard "+d.shard_id.slice(0,8):d.case_id?"Case "+d.case_id.slice(0,8):"Диалог";el("dialogs").append(o);}if([...el("dialogs").options].some(o=>o.value===old))el("dialogs").value=old;live();await messages();}
+bind("newdialog",async()=>{const w=val("spaces"),c=val("caseid"),s=val("context")==="shard"?val("shardid"):null;if(!c||!val("member")||(val("context")==="shard"&&!s))throw Error("Выберите объект и участника");const id=await api.chat.create(w,[val("member")],c,s);await dialogs();el("dialogs").value=id;live();await messages();});
 bind("dialogsrefresh",dialogs);
 bind("sendmessage",async()=>{const d=val("dialogs"),body=val("message").trim();if(!d||!body)throw Error("Выберите диалог и введите сообщение");await api.chat.send(d,crypto.randomUUID(),body);el("message").value="";await messages();});
-el("dialogs").addEventListener("change",()=>messages().catch(e=>status(e.message)));
-el("spaces").addEventListener("change",()=>{++dialogEpoch;el("dialogs").replaceChildren();el("messages").replaceChildren();});
+el("dialogs").addEventListener("change",()=>{live();messages().catch(e=>status(e.message));});
+el("spaces").addEventListener("change",()=>{stopLive();++dialogEpoch;el("dialogs").replaceChildren();el("messages").replaceChildren();});
 el("logout").addEventListener("click",()=>{++dialogEpoch;el("dialogs").replaceChildren();el("messages").replaceChildren();el("message").value="";});
 try{await load();status("Готово");}catch(e){status(e.message);}
 </script></html>
