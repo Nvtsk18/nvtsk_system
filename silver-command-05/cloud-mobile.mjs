@@ -21,6 +21,30 @@ export function setupMobile(el) {
   }
   el('showMap').onclick = () => feed(false);
   el('showFeed').onclick = () => feed(true);
+  const center=el('dnaCenter');
+  const passports=[
+    ['individual','Individual Merit','profile','Подтверждённый вклад',['quality','teamPassport']],
+    ['creator','Creator','profile','Подтверждённые оплаты',['financial','trust']],
+    ['quality','Quality','profile','Приёмка работ',['individual','trust']],
+    ['trust','Trust','profile','История приёмки',['quality','financial']],
+    ['teamPassport','Team','grid','Состав и Merit бригады',['individual','companyView']],
+    ['companyView','Company','grid','Коллективный потенциал',['teamPassport','financial']],
+    ['resourceView','Resource','workspace','Материалы и резервы',['adaptiveView','timeView']],
+    ['timeView','Time','workspace','Подтверждённые часы',['learnView','financial']],
+    ['financial','Finance','workspace','Платежи и задолженность',['creator','timeView']],
+    ['learnView','Learning','grid','Прогноз и фактические данные',['timeView','adaptiveView']],
+    ['adaptiveView','Adaptive','grid','Готовность Case',['resourceView','teamPassport']]
+  ];
+  function openPassport(id){const p=passports.find(x=>x[0]===id);if(!p)return;show(p[2]);const target=el(id).closest('.dna-passport')||el(id).closest('section');target.scrollIntoView({block:'start'});}
+  for(const [id,name,tab,description,links] of passports){
+    const card=document.createElement('details');card.className='dna-center-card';
+    const heading=document.createElement('summary');heading.textContent=name+' DNA';card.append(heading);
+    const desc=document.createElement('p');desc.textContent=description;card.append(desc);
+    const open=document.createElement('button');open.type='button';open.textContent='Открыть паспорт';open.onclick=()=>openPassport(id);card.append(open);
+    const related=document.createElement('div');related.className='dna-links';
+    for(const link of links){const b=document.createElement('button');b.type='button';b.textContent=passports.find(x=>x[0]===link)[1];b.onclick=()=>openPassport(link);related.append(b);}
+    card.append(related);center.append(card);
+  }
   feed(false);show('grid');
   return {show, feed};
 }
