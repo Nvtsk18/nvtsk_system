@@ -5,7 +5,7 @@ return {
 async upload(caseId,shardId,file){
 if(!file||typeof file.name!=="string"||!file.name.trim()||file.name.length>255||!Number.isSafeInteger(file.size)||file.size<=0||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>26214400||file.size===0)throw Error("Unsupported file or size");
 const id=await unwrap(client.rpc("register_evidence",{p_case:caseId,p_shard:shardId??null,p_filename:file.name}));
-await unwrap(bucket.upload(id,file,{contentType:file.type,upsert:false}));return id;
+try{await unwrap(bucket.upload(id,file,{contentType:file.type,upsert:false}));}catch(cause){const error=new Error('Evidence upload not confirmed',{cause});error.evidenceId=id;throw error;}return id;
 },
 list:caseId=>unwrap(client.rpc("list_evidence",{p_case:caseId})),
 download:id=>unwrap(bucket.download(id))
