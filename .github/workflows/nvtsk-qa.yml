@@ -33,7 +33,7 @@ jobs:
           test -n "$(find supabase/migrations -name '*.sql' -print -quit)"
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.109.0
       - name: Initialize local environment
         run: |
           if [ ! -f supabase/config.toml ]; then supabase init; fi
@@ -66,4 +66,4 @@ jobs:
           retention-days: 7
       - name: Stop local services
         if: always()
-        run: supabase stop --no-backup
+        run: if command -v supabase >/dev/null; then supabase stop --no-backup; fi

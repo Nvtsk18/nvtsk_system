@@ -9,8 +9,8 @@ const id=await unwrap(client.rpc("register_evidence",{p_case:caseId,p_shard:shar
 onRegistered?.(id);
 return put(id,file);
 },
-async recover(caseId,id,context){const rows=await unwrap(client.rpc('list_evidence',{p_case:caseId}));return rows.some(x=>x.id===id && (!context || (x.shard_id===context.shardId && x.uploader===context.user)))?{status:'uploaded',id}:{status:'unconfirmed',id};},
-async retry(caseId,id,file,context){if(!file||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||!Number.isSafeInteger(file.size)||file.size<=0||file.size>26214400)throw Error("Unsupported file or size");const rows=await unwrap(client.rpc("list_evidence",{p_case:caseId}));if(rows.some(x=>x.id===id && (!context || (x.shard_id===context.shardId && x.uploader===context.user))))return id;return put(id,file);},
+async recover(caseId,id,context){if(context){const uploaded=await unwrap(client.rpc('evidence_receipt',{p_case:caseId,p_shard:context.shardId,p_id:id}));return {status:uploaded?'uploaded':'unconfirmed',id};}const rows=await unwrap(client.rpc('list_evidence',{p_case:caseId}));return rows.some(x=>x.id===id)?{status:'uploaded',id}:{status:'unconfirmed',id};},
+async retry(caseId,id,file,context){if(!file||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||!Number.isSafeInteger(file.size)||file.size<=0||file.size>26214400)throw Error("Unsupported file or size");if(context){const uploaded=await unwrap(client.rpc('evidence_receipt',{p_case:caseId,p_shard:context.shardId,p_id:id}));return uploaded?id:put(id,file);}const rows=await unwrap(client.rpc("list_evidence",{p_case:caseId}));if(rows.some(x=>x.id===id))return id;return put(id,file);},
 list:caseId=>unwrap(client.rpc("list_evidence",{p_case:caseId})),
 download:id=>unwrap(bucket.download(id))
 };

@@ -158,7 +158,20 @@ bind("match",async()=>{
  if(caseId!==val('caseid'))return false;
  metrics(el('gridresult'),[['Кандидаты',(result.candidates||[]).filter(p=>p.status==='candidate').length],['Дефицит материалов, позиций',result.material_gaps?.length],['Транспорт',result.transport_gap?'Нужен':'Доступен']]);
 });
-bind("pay",async()=>{const id=crypto.randomUUID();await api.finance.payment(id,val("shardid"),Number(val("amount")));el("paymentid").value=id;});
+bind("pay",async()=>{
+ const shard=val("shardid"),amount=Number(val("amount")),ticket=epoch;
+ if(!shard||!Number.isSafeInteger(amount)||amount<=0)throw Error('Выберите Shard и сумму в евроцентах');
+ const key=JSON.stringify(['nvtsk.payment.v1',principal,val('spaces'),shard]);
+ const pending=JSON.parse(localStorage.getItem(key)||'null')||{id:crypto.randomUUID(),amount};
+ if(pending.amount!==amount)throw Error('Сначала повторите отправку прежней суммы: '+pending.amount+' центов');
+ localStorage.setItem(key,JSON.stringify(pending));
+ try{await api.finance.payment(pending.id,shard,amount);}catch(error){
+   if(error.code==='P0001'&&error.message==='Invalid payment')localStorage.removeItem(key);
+   throw error;
+ }
+ localStorage.removeItem(key);
+ if(ticket===epoch&&shard===val('shardid'))el("paymentid").value=pending.id;
+});
 bind("confirm",()=>api.finance.confirm(val("paymentid")));
 const eur=cents=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(Number(cents)/100);
 function financeMetrics(d){return [['Бюджет',eur(d.budget_cents)],['Принятые работы',eur(d.accepted_labor_cents)],['Подтверждённые платежи',eur(d.paid_cents)],['К оплате',eur(d.outstanding_cents)],['Расходы',eur(d.expenses_cents)],['Расчётный остаток',eur(d.projected_contribution_cents)]];}
