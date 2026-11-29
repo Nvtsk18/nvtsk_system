@@ -1,6 +1,9 @@
-const CACHE="nvtsk-05-command-119";
+const CACHE="nvtsk-05-command-120rc1";
 const CORE=[
- "./","./index.html","./model.js?v=97","./pv-project-card-v62.js?v=74","./training-maps.js?v=119","./app.js?v=119",
+ "./cloud.html","./cloud-mobile.css","./cloud-mobile.mjs","./cloud-client.js","./unified-api.mjs",
+ "./offline-auth.mjs","./offline-engine.mjs","./media-engine.mjs","./vendor/supabase-2.119.2.js",
+ "./adaptive-actions.mjs","./adaptive-learning.mjs","./adaptive-readiness.mjs","./grid-team-matching.mjs",
+ "./","./index.html","./model.js?v=120","./pv-project-card-v62.js?v=74","./training-maps.js?v=119","./app.js?v=120",
  "./pv-cases.html","./pv-cases/viewer.js?v=1","./pv-cases/viewer.css?v=1",
  "./case-estimate.js?v=115","./grid.css?v=119","./art/grid-weave.webp",
  "./grid-demo.html","./art/grid-demo-cover.webp",

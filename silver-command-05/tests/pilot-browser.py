@@ -1,0 +1,112 @@
+"""Browser acceptance against an isolated Supabase stack with actual Auth and Storage."""
+import functools
+import json
+import os
+import re
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+app = Path(__file__).resolve().parents[1]
+base = os.environ["API_URL"].rstrip("/")
+assert urlsplit(base).hostname in ("localhost", "127.0.0.1", "::1")
+fixture = json.loads(Path(os.environ["PILOT_FIXTURE"]).read_text())
+output = Path(os.environ.get("QA_IMAGES", "/tmp/nvtsk-pilot"))
+output.mkdir(exist_ok=True, parents=True)
+
+class LocalApp(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if urlsplit(self.path).path != "/cloud-client.js":
+            return super().do_GET()
+        source = (app / "cloud-client.js").read_text()
+        for name, value in (("cloudUrl", base), ("cloudKey", os.environ["ANON_KEY"])):
+            source = re.sub(r"export const "+name+r"='[^']*';", "export const "+name+"="+json.dumps(value)+";", source)
+        content = source.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+    def log_message(self, *_):
+        pass
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(LocalApp, directory=str(app)))
+Thread(target=server.serve_forever, daemon=True).start()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chrome")
+    ctx = browser.new_context(viewport={"width":390,"height":844},service_workers="block")
+    page = ctx.new_page()
+    page.set_default_timeout(15000)
+    errors = []
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.goto(f"http://127.0.0.1:{server.server_port}/cloud.html")
+    def tab(name):
+        page.locator(f'nav [data-tab="{name}"]').click()
+    def login(role):
+        page.locator("#email").fill(fixture[role])
+        page.locator("#password").fill(fixture["password"])
+        page.locator("#login").click()
+        expect(page.locator("#workspace")).to_be_visible()
+    def logout():
+        tab("profile")
+        page.locator("#logout").click()
+        expect(page.locator("#auth")).to_be_visible()
+    login("owner")
+    expect(page.locator("#caseid option")).to_have_count(1)
+    page.reload()
+    expect(page.locator("#caseid option")).to_have_count(1)
+    for width in (320,375,390,430,1440):
+        page.set_viewport_size({"width":width,"height":844})
+        tab("grid")
+        frame=page.frame_locator("#mapFrame")
+        for city in ("map-osnabrueck","map-bodensee"):
+            frame.locator(f'[data-map-region="{city}"]').click()
+            expect(frame.locator("[data-map-site]")).to_have_count(4)
+            frame.locator("[data-map-site]").first.click()
+            expect(frame.locator(".region-details")).to_be_visible()
+            frame.locator("[data-close-site]").click()
+        for name in ("workspace","messages","profile","grid"):
+            tab(name)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (width,name)
+        if width in (390,1440):
+            page.screenshot(path=output / f"grid-{width}.png")
+    page.set_viewport_size({"width":390,"height":844})
+    tab("workspace")
+    page.locator("#budget").fill("10000")
+    ctx.set_offline(True)
+    page.locator("#case").click()
+    expect(page.locator("#queueStatus")).to_contain_text("1")
+    ctx.set_offline(False)
+    expect(page.locator("#caseid option")).to_have_count(2)
+    page.locator("#caseid").select_option(fixture["caseId"])
+    page.locator("#member").select_option(fixture["workerId"])
+    page.locator("#value").fill("1000")
+    page.locator("#shard").click()
+    expect(page.locator("#shardid option")).to_have_count(2)
+    logout()
+    login("worker")
+    tab("workspace")
+    reserved=page.locator("#shardid option").filter(has_text="reserved")
+    shard=reserved.get_attribute("value")
+    page.locator("#shardid").select_option(shard)
+    requests=[]
+    page.on("request",lambda r: requests.append(r.url) if r.url.endswith("/rpc/register_evidence") else None)
+    page.locator("#evidence").set_input_files(app/"art"/"roof.webp")
+    upload="**/storage/v1/object/nvtsk-evidence/*"
+    page.route(upload,lambda route:route.abort("failed"))
+    page.locator("#submit").click()
+    expect(page.locator("#status")).to_contain_text("Evidence upload not confirmed")
+    page.unroute(upload)
+    page.locator("#submit").click()
+    expect(page.locator("#uploadStatus")).to_contain_text("Фотоотчёт сдан")
+    assert len(requests)==1, "Retry registered additional evidence"
+    logout()
+    login("outsider")
+    expect(page.locator("#spaces option")).to_have_count(0)
+    expect(page.locator("#caseid option")).to_have_count(0)
+    assert not errors,errors
+    browser.close()
+server.shutdown()
+print("Browser pilot passed: five widths, signed-in navigation, map, session reload, offline replay, media retry, account isolation.")

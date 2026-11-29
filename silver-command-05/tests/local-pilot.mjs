@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
 
 const base = new URL(process.env.API_URL || 'http://127.0.0.1:54321');
 assert.ok(['localhost','127.0.0.1','[::1]'].includes(base.hostname), 'Local Supabase only');
@@ -78,3 +78,10 @@ assert.deepEqual(snap.shards.map(s=>s.status),['accepted']);
 assert.equal(snap.merit.length,1);
 assert.equal(Number(snap.merit[0].amount_cents),25000);
 console.log('Local Auth, workspaces, Grid, agreements, real Storage, acceptance, ledger, payment, DNA, Learning and re-login passed.');
+
+if(process.env.PILOT_FIXTURE){
+  await writeFile(process.env.PILOT_FIXTURE,JSON.stringify({
+    owner:owner.user.email,worker:worker.user.email,workerId:worker.user.id,
+    outsider:outsider.user.email,password,workspace:w,caseId:c
+  }),{mode:0o600,flag:'wx'});
+}

@@ -52,7 +52,18 @@ jobs:
           set -a
           source "$config"
           set +a
+          fixture_dir="$(mktemp -d)"
+          trap 'rm -f "$config" "$fixture_dir/session.json"; rmdir "$fixture_dir"' EXIT
+          export PILOT_FIXTURE="$fixture_dir/session.json"
           node silver-command-05/tests/local-pilot.mjs
+          python -m pip install --quiet playwright==1.55.0
+          python silver-command-05/tests/pilot-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-pilot
+          path: /tmp/nvtsk-pilot
+          retention-days: 7
       - name: Stop local services
         if: always()
         run: supabase stop --no-backup

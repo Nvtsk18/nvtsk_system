@@ -1,5 +1,7 @@
+export const cloudUrl='https://snpdrgwenzknbwkmgftl.supabase.co';
+export const cloudKey='sb_publishable_ub0TjtMYL4GaARsCeSigMw_81yLT__u';
 export async function connectCloud(createClient){
-const client=createClient("https://snpdrgwenzknbwkmgftl.supabase.co","sb_publishable_ub0TjtMYL4GaARsCeSigMw_81yLT__u",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const client=createClient(cloudUrl,cloudKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 async function unwrap(p){const {data,error}=await p;if(error)throw error;return data;}
 const rpc=(name,args)=>unwrap(client.rpc(name,args));
 return Object.freeze({
