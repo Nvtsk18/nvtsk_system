@@ -26,10 +26,15 @@ export function setupMobile(el) {
 }
 
 export function metrics(root, values) {
-  const dl = document.createElement('dl');
+  const dl = document.createElement('dl');dl.className='dna-metric-grid';
   for (const [label,value] of values) {
     const dt=document.createElement('dt'), dd=document.createElement('dd');
-    dt.textContent=label;dd.textContent=value??'Нет данных';dl.append(dt,dd);
+    dt.textContent=label;dd.textContent=value??'Нет данных';const tile=document.createElement('div');tile.className='dna-metric';tile.append(dt,dd);dl.append(tile);
   }
   root.replaceChildren(dl);
+  const tags=['HAND','HEAD','MASTER'];const merit=tags.map(tag=>{const row=values.find(([k])=>k===tag);return row?Number(String(row[1]).replace(/ Merit$/,'')):NaN;});
+  if(merit.every(n=>Number.isFinite(n)&&n>=0)&&merit.some(n=>n>0)){
+    const total=merit.reduce((a,b)=>a+b,0),bar=document.createElement('div');bar.className='dna-merit-bar';bar.setAttribute('role','img');bar.setAttribute('aria-label',tags.map((t,i)=>t+' '+Math.round(merit[i]/total*100)+'%').join(', '));
+    tags.forEach((t,i)=>{const segment=document.createElement('span');segment.className='dna-'+t.toLowerCase();segment.style.width=(merit[i]/total*100)+'%';bar.append(segment);});root.prepend(bar);
+  }
 }
