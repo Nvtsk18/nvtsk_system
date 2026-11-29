@@ -54,6 +54,10 @@ await rpc(worker,'log_work',{i:log,s:shard,d:new Date().toISOString().slice(0,10
 await rpc(manager,'confirm_work',{i:log});
 const evidence=await rpc(worker,'register_evidence',{p_case:c,p_shard:shard,p_filename:'roof.webp'});
 assert.equal(await rpc(worker,'evidence_receipt',{p_case:c,p_shard:shard,p_id:evidence}),false);
+await assert.rejects(rpc(outsider,'evidence_receipt',{p_case:c,p_shard:shard,p_id:evidence}));
+await assert.rejects(rpc(worker,'evidence_receipt',{p_case:c,p_shard:id(),p_id:evidence}));
+const caseEvidence=await rpc(owner,'register_evidence',{p_case:c,p_shard:null,p_filename:'case.pdf'});
+assert.equal(await rpc(owner,'evidence_receipt',{p_case:c,p_shard:null,p_id:caseEvidence}),false);
 const photo=await readFile(new URL('../art/roof.webp',import.meta.url));
 await request('/storage/v1/object/nvtsk-evidence/'+evidence,worker,photo,'POST','image/webp');
 assert.equal(await rpc(worker,'evidence_receipt',{p_case:c,p_shard:shard,p_id:evidence}),true);
