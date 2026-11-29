@@ -1,4 +1,4 @@
-create table public.dna_revisions(workspace_id uuid not null, revision bigint generated always as identity primary key);
+create table public.dna_revisions(workspace_id uuid not null, revision bigint generated always as identity primary key, created_at timestamptz not null default clock_timestamp());
 create index dna_revisions_workspace_revision on public.dna_revisions(workspace_id,revision desc);
 alter table public.dna_revisions enable row level security;
 revoke all on public.dna_revisions from anon,authenticated;
@@ -26,3 +26,16 @@ foreach t in array array['cases','shards','case_payments','merit_ledger','work_l
 execute format('create trigger dna_invalidate after insert or update or delete on public.%I for each row execute function public.dna_invalidate()',t);
 end loop;
 end $$;
+
+-- Bounded maintenance, service role only. Keep recent events; clients reconcile independently.
+create index dna_revisions_created_at on public.dna_revisions(created_at);
+create function public.prune_dna_revisions() returns integer language plpgsql security definer set search_path='' as $$
+declare n integer;
+begin
+with expired as (select revision from public.dna_revisions where created_at < now()-interval '7 days' order by created_at limit 5000 for update skip locked)
+delete from public.dna_revisions d using expired e where d.revision=e.revision;
+get diagnostics n=row_count;
+return n;
+end $$;
+revoke all on function public.prune_dna_revisions() from public,anon,authenticated;
+grant execute on function public.prune_dna_revisions() to service_role;
