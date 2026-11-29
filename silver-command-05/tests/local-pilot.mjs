@@ -31,8 +31,13 @@ for(const [s,role] of [[worker,'member'],[manager,'manager']]){
   const invite=await rpc(owner,'invite_member',{p_workspace:w,p_email:s.user.email,p_role:role});
   assert.equal(await rpc(s,'accept_invite',{p_invite:invite}),w);
 }
-const ownSpaces=await request('/rest/v1/workspaces?select=id',outsider,undefined,'GET');
-assert.equal(ownSpaces.some(row=>row.id===w),false);
+try {
+  const ownSpaces=await request('/rest/v1/workspaces?select=id',outsider,undefined,'GET');
+  assert.equal(ownSpaces.some(row=>row.id===w),false);
+} catch(error) {
+  // Explicit privilege denial is also a valid isolation outcome.
+  assert.match(error.message,/HTTP 403 .*"code":"42501"/);
+}
 const revisions=s=>request('/rest/v1/dna_revisions?workspace_id=eq.'+w+'&select=revision&order=revision.desc&limit=1',s,undefined,'GET');
 assert.equal((await revisions(outsider)).length,0);
 const initialRevision=Number((await revisions(worker))[0].revision);
