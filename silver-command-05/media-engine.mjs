@@ -3,7 +3,7 @@ async function unwrap(p){const {data,error}=await p;if(error)throw error;return 
 const bucket=client.storage.from("nvtsk-evidence");
 return {
 async upload(caseId,shardId,file){
-if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>26214400||file.size===0)throw Error("Unsupported file or size");
+if(!file||typeof file.name!=="string"||!file.name.trim()||file.name.length>255||!Number.isSafeInteger(file.size)||file.size<=0||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>26214400||file.size===0)throw Error("Unsupported file or size");
 const id=await unwrap(client.rpc("register_evidence",{p_case:caseId,p_shard:shardId??null,p_filename:file.name}));
 await unwrap(bucket.upload(id,file,{contentType:file.type,upsert:false}));return id;
 },
