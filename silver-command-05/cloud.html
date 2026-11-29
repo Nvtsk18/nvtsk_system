@@ -1,0 +1,22 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NVTSK Cloud Workspace</title><style>body{background:#101316;color:#e6e9ed;font:16px system-ui;max-width:650px;margin:auto;padding:20px}section{border:1px solid #515961;border-radius:16px;padding:16px;margin:12px 0}input,select,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border-radius:10px;font:inherit}button{background:#c7ced5;color:#101316;border:0}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#ddd}</style><a href="index.html">← NVTSK SYSTEM</a><h1>Cloud Workspace</h1><p id="status" role="status">Подключение…</p><section id="auth"><input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Пароль"><button id="login">Войти</button><button id="signup">Регистрация</button></section><div id="workspace" hidden><button id="logout">Выйти</button><section><input id="name" placeholder="Название пространства"><button id="create">Создать пространство</button><select id="spaces"></select><button id="refresh">Обновить данные</button><input id="invite" placeholder="Код приглашения"><button id="join">Принять приглашение</button></section><section><h2>Case</h2><input id="budget" type="number" min="1" step="1" placeholder="Бюджет в евроцентах"><button id="case">Создать Case</button><h2>Shard</h2><input id="caseid" placeholder="UUID Case"><input id="member" placeholder="UUID исполнителя"><input id="value" type="number" min="1" step="1" placeholder="Стоимость в евроцентах"><button id="shard">Создать Shard</button><input id="shardid" placeholder="UUID Shard"><input id="evidence" placeholder="Идентификатор доказательства"><button id="submit">Сдать работу</button><button id="master">Приёмка Master</button><select id="tag"><option>HAND</option><option>HEAD</option><option>MASTER</option></select><button id="accept">Окончательная приёмка</button></section><pre id="data"></pre></div><script type="module">
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+import {connectCloud} from "./cloud-client.js";
+const c=await connectCloud(createClient), el=id=>document.getElementById(id), val=id=>el(id).value;
+const status=t=>el("status").textContent=t;
+const bind=(id,fn)=>el(id).addEventListener("click",async()=>{el(id).disabled=true;try{await fn();status("Операция выполнена");}catch(e){status(e.message||String(e));}finally{el(id).disabled=false;}});
+async function refresh(){if(!val("spaces")){el("data").textContent="Нет рабочего пространства";return;}el("data").textContent=JSON.stringify(await c.snapshot(val("spaces")),null,2);}
+async function load(){const s=await c.session();el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;el("data").textContent="";el("spaces").replaceChildren();if(s.session){el("member").value=s.session.user.id;for(const w of await c.workspaces()){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}await refresh();}}
+bind("login",async()=>{await c.signIn(val("email"),val("password"));await load();});
+bind("signup",async()=>{await c.signUp(val("email"),val("password"));await load();if(! (await c.session()).session)alert("Подтвердите email перед входом");});
+bind("logout",async()=>{await c.signOut();await load();});
+bind("create",async()=>{await c.createWorkspace(val("name"));await load();});
+bind("join",async()=>{await c.acceptInvite(val("invite"));await load();});
+bind("refresh",refresh);
+bind("case",async()=>{el("caseid").value=await c.createCase(val("spaces"),crypto.randomUUID(),Number(val("budget")));await refresh();});
+bind("shard",async()=>{el("shardid").value=await c.createShard(val("caseid"),crypto.randomUUID(),val("member"),Number(val("value")));await refresh();});
+bind("submit",async()=>{if(!val("evidence").trim())throw Error("Введите доказательство");await c.advanceShard(val("shardid"),"submit",[val("evidence")]);await refresh();});
+bind("master",async()=>{await c.advanceShard(val("shardid"),"master_accept");await refresh();});
+bind("accept",async()=>{await c.advanceShard(val("shardid"),"client_accept",null,val("tag"));await refresh();});
+el("spaces").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
+try{await load();status("Готово");}catch(e){status(e.message);}
+</script></html>
