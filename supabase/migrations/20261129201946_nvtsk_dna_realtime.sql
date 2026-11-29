@@ -1,4 +1,5 @@
-create table public.dna_revisions(workspace_id uuid primary key references public.workspaces(id) on delete cascade, revision bigint not null default 1);
+create table public.dna_revisions(workspace_id uuid not null, revision bigint generated always as identity primary key);
+create index dna_revisions_workspace_revision on public.dna_revisions(workspace_id,revision desc);
 alter table public.dna_revisions enable row level security;
 revoke all on public.dna_revisions from anon,authenticated;
 grant select on public.dna_revisions to authenticated;
@@ -15,7 +16,7 @@ elsif row_data ? 'team_id' then select workspace_id into w from public.teams whe
 elsif row_data ? 'forecast_id' then select c.workspace_id into w from public.learning_forecasts f join public.cases c on c.id=f.case_id where f.id=(row_data->>'forecast_id')::uuid;
 end if;
 if w is not null and exists(select 1 from public.workspaces where id=w) then
-insert into public.dna_revisions(workspace_id) values(w) on conflict(workspace_id) do update set revision=public.dna_revisions.revision+1;
+insert into public.dna_revisions(workspace_id) values(w);
 end if;
 return null;
 end $$;
