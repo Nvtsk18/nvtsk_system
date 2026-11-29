@@ -16,7 +16,7 @@ const {data:members,error}=await raw.rpc("workspace_directory",{w});if(error)thr
 function options(id,rows,label){const select=el(id),old=select.value;select.replaceChildren();for(const row of rows){const o=document.createElement("option");o.value=row.id;o.textContent=label(row);select.append(o);}if([...select.options].some(o=>o.value===old))select.value=old;}
 options("member",members,m=>m.nickname+" · "+m.role);
 options("caseid",snap.cases||[],x=>"Case "+x.id.slice(0,8));
-options("shardid",snap.shards||[],x=>"Shard "+x.id.slice(0,8)+" · "+x.status);
+options("shardid",(snap.shards||[]).filter(x=>x.case_id===val("caseid")),x=>"Shard "+x.id.slice(0,8)+" · "+x.status);
 el("data").textContent=JSON.stringify(snap,null,2);}
 async function load(){const s=await c.session();el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;el("data").textContent="";el("spaces").replaceChildren();if(s.session){for(const w of await c.workspaces()){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}await refresh();}}
 bind("login",async()=>{await c.signIn(val("email"),val("password"));await load();});
@@ -25,12 +25,12 @@ bind("logout",async()=>{await c.signOut();await load();});
 bind("create",async()=>{await c.createWorkspace(val("name"));await load();});
 bind("join",async()=>{await c.acceptInvite(val("invite"));await load();});
 bind("refresh",refresh);
-bind("case",async()=>{const id=crypto.randomUUID();await c.createCase(val("spaces"),id,Number(val("budget")));await refresh();el("caseid").value=id;});
+bind("case",async()=>{const id=crypto.randomUUID();await c.createCase(val("spaces"),id,Number(val("budget")));await refresh();el("caseid").value=id;await refresh();el("caseid").dispatchEvent(new Event("change"));});
 bind("shard",async()=>{const id=crypto.randomUUID();await c.createShard(val("caseid"),id,val("member"),Number(val("value")));await refresh();el("shardid").value=id;});
 bind("submit",async()=>{const file=el("evidence").files[0];if(!file)throw Error("Выберите файл");const shard=val("shardid"),caseId=val("caseid");const id=await api.media.upload(caseId,shard,file);await c.advanceShard(shard,"submit",[id]);await refresh();});
 bind("master",async()=>{await c.advanceShard(val("shardid"),"master_accept");await refresh();});
 bind("accept",async()=>{await c.advanceShard(val("shardid"),"client_accept",null,val("tag"));await refresh();});
-el("spaces").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
+el("spaces").addEventListener("change",()=>refresh().catch(e=>status(e.message)));el("caseid").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
 const skills=()=>val("skills").split(",").map(x=>x.trim()).filter(Boolean);
 bind("available",()=>api.grid.availability(val("spaces"),skills(),Number(val("minutes"))));
 bind("match",async()=>{const b=new Date(),e=new Date(b.getTime()+86400000);el("gridresult").textContent=JSON.stringify(await api.grid.readiness(val("caseid"),JSON.parse(val("bom")),skills(),Number(val("minutes")),b.toISOString(),e.toISOString(),true),null,2);});
@@ -83,7 +83,7 @@ for(const id of ["stockAdd","reserve","issue","cancelReserve","logTime","confirm
 for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{++adaptiveEpoch;el("adaptiveView").textContent="";el("adaptiveActions").replaceChildren();});
 setInterval(adaptiveTick,15000);
 async function learnRPC(name,args){const {data,error}=await raw.rpc(name,args);if(error)throw error;return data;}
-async function learnRefresh(){const w=val("spaces"),c=val("caseid"),t=val("learnType").trim(),u=Number(val("learnUnits"));const h=await learnRPC("learning_history",{w});if(w!==val("spaces")||c!==val("caseid")||t!==val("learnType").trim())return;el("learnForecast").replaceChildren();for(const f of h.forecasts.filter(x=>x.case_id===c&&!x.result)){const o=document.createElement("option");o.value=f.id;o.textContent=f.work_type+" · "+f.predicted_minutes+" мин";el("learnForecast").append(o);}const unique=new Map();for(const f of h.forecasts.filter(x=>x.result&&x.work_type===t&&x.team_id===val("teamSelect")).sort((a,b)=>a.created_at.localeCompare(b.created_at))){if(!unique.has(f.case_id))unique.set(f.case_id,{caseId:f.case_id,teamId:val("teamSelect"),workType:t,confirmed:true,units:Number(f.result.actual_units),actualMinutes:Number(f.result.actual_minutes),predictedMinutes:Number(f.predicted_minutes),actions:h.feedback.filter(x=>x.case_id===f.case_id)});}const model=learn([...unique.values()],{teamId:w,workType:t});el("learnView").textContent=JSON.stringify({scope:"team",model,forecast:u>0?predict(model,u):null},null,2);}
+async function learnRefresh(){const w=val("spaces"),c=val("caseid"),t=val("learnType").trim(),u=Number(val("learnUnits"));const h=await learnRPC("learning_history",{w});if(w!==val("spaces")||c!==val("caseid")||t!==val("learnType").trim())return;el("learnForecast").replaceChildren();for(const f of h.forecasts.filter(x=>x.case_id===c&&!x.result)){const o=document.createElement("option");o.value=f.id;o.textContent=f.work_type+" · "+f.predicted_minutes+" мин";el("learnForecast").append(o);}const unique=new Map();for(const f of h.forecasts.filter(x=>x.result&&x.work_type===t&&x.team_id===val("teamSelect")).sort((a,b)=>a.created_at.localeCompare(b.created_at))){if(!unique.has(f.case_id))unique.set(f.case_id,{caseId:f.case_id,teamId:val("teamSelect"),workType:t,confirmed:true,units:Number(f.result.actual_units),actualMinutes:Number(f.result.actual_minutes),predictedMinutes:Number(f.predicted_minutes),actions:h.feedback.filter(x=>x.case_id===f.case_id).map(x=>({id:x.id,outcome:x.outcome}))});}const model=learn([...unique.values()],{teamId:val("teamSelect"),workType:t});el("learnView").textContent=JSON.stringify({scope:"team",model,forecast:u>0?predict(model,u):null},null,2);}
 bind("learnRefresh",learnRefresh);
 bind("saveForecast",async()=>{const cId=val("caseid"),assignment=await learnRPC("case_team",{c:cId});if(!assignment)throw Error("Назначьте бригаду на Case");await learnRPC("team_forecast",{c:cId,t:assignment.team_id,k:val("learnType"),u:Number(val("learnUnits")),m:Number(val("learnMinutes"))});await learnRefresh();});
 bind("saveResult",async()=>{if(!window.confirm("Подтвердить фактический объём?"))return;await learnRPC("learning_confirm_result",{f:val("learnForecast"),u:Number(val("learnUnits"))});await learnRefresh();});
