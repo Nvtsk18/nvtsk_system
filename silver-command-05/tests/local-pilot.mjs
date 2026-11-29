@@ -33,7 +33,7 @@ for(const [s,role] of [[worker,'member'],[manager,'manager']]){
 }
 const ownSpaces=await request('/rest/v1/workspaces?select=id',outsider,undefined,'GET');
 assert.equal(ownSpaces.some(row=>row.id===w),false);
-const revisions=s=>request('/rest/v1/dna_revisions?workspace_id=eq.'+w+'&select=revision',s,undefined,'GET');
+const revisions=s=>request('/rest/v1/dna_revisions?workspace_id=eq.'+w+'&select=revision&order=revision.desc&limit=1',s,undefined,'GET');
 assert.equal((await revisions(outsider)).length,0);
 const initialRevision=Number((await revisions(worker))[0].revision);
 const team=await rpc(owner,'team_create',{w,n:'PV'});
