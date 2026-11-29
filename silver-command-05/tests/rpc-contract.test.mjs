@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {unifiedAPI} from '../unified-api.mjs';
 let call, failure=null;
 const response={marker:true};
-const api=unifiedAPI({auth:{},storage:{},rpc:async(name,args)=>{call={name,args};return {data:response,error:failure};}});
+const api=unifiedAPI({auth:{},storage:{from:name=>{assert.equal(name,'nvtsk-evidence');return {};}},rpc:async(name,args)=>{call={name,args};return {data:response,error:failure};}});
 const cases=[
 [api.workspace.snapshot,['w'],'workspace_snapshot',{p_workspace:'w'}],
 [api.workspace.create,['n'],'create_workspace',{p_name:'n'}],
