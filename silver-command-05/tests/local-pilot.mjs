@@ -41,6 +41,23 @@ try {
 const revisions=s=>request('/rest/v1/dna_revisions?workspace_id=eq.'+w+'&select=revision&order=revision.desc&limit=1',s,undefined,'GET');
 assert.equal((await revisions(outsider)).length,0);
 const initialRevision=Number((await revisions(worker))[0].revision);
+assert.ok(Number.isSafeInteger(initialRevision) && initialRevision>0);
+for(const session of [owner,manager,worker]){
+  assert.equal(Number((await revisions(session))[0].revision),initialRevision);
+  assert.equal(await rpc(session,'dna_revision_member',{p_workspace:w}),true);
+}
+assert.equal(await rpc(outsider,'dna_revision_member',{p_workspace:w}),false);
+const otherWorkspace=await rpc(outsider,'create_workspace',{p_name:'Other isolated workspace'});
+const allRevisions=s=>request('/rest/v1/dna_revisions?select=workspace_id,revision',s,undefined,'GET');
+for(const session of [owner,manager,worker]){
+  const rows=await allRevisions(session);
+  assert.ok(rows.length>0 && rows.every(row=>row.workspace_id===w));
+}
+const otherRows=await allRevisions(outsider);
+assert.ok(otherRows.length>0 && otherRows.every(row=>row.workspace_id===otherWorkspace));
+await assert.rejects(allRevisions(null),/HTTP (401|403)/);
+await assert.rejects(request('/rest/v1/workspace_members?select=workspace_id,user_id',worker,undefined,'GET'),/HTTP 403 .*"code":"42501"/);
+
 const team=await rpc(owner,'team_create',{w,n:'PV'});
 await rpc(owner,'team_membership',{t:team,u:worker.user.id,active:true});
 const c=id(), shard=id(), op=id();
