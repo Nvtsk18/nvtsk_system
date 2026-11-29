@@ -22,6 +22,7 @@ jobs:
       - run: node silver-command-05/tests/adaptive-learning.test.mjs
       - run: node silver-command-05/tests/p1-regression.test.mjs
       - run: node silver-command-05/tests/account-switch.test.mjs
+      - run: node silver-command-05/tests/dna-events.test.mjs
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 25
