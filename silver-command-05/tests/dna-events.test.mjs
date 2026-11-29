@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {dnaEvents} from '../dna-events.mjs';
+let scope='a',calls=[],errors=[];
+const names=['profile','team','company','finance','adaptive','time','learning','resource'];
+const readers=Object.fromEntries(names.map(n=>[n,async()=>calls.push(n)]));
+const bus=dnaEvents({context:()=>scope,readers,onError:(n,e)=>errors.push(n)});
+await Promise.all([bus.emit('payment'),bus.emit('payment')]);
+assert.deepEqual(calls,['profile','finance','company','adaptive']);
+calls=[];await bus.emit('time');assert.deepEqual(calls,['time','company','learning','adaptive']);
+calls=[];readers.profile=async()=>{calls.push('profile');scope='b';bus.reset();};
+await bus.emit('accept');assert.deepEqual(calls,['profile']);
+calls=[];readers.resource=async()=>{throw Error('unavailable')};await bus.emit('resource');assert.deepEqual(errors,['resource']);assert.deepEqual(calls,['company','adaptive']);
+console.log('DNA events passed');
