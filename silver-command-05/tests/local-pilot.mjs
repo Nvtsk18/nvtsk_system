@@ -106,6 +106,44 @@ assert.equal(Number(history.forecasts.find(f=>[forecast,secondForecast].includes
 assert.ok(Number((await revisions(worker))[0].revision)>initialRevision);
 assert.equal((await revisions(outsider)).length,0);
 await assert.rejects(request('/rest/v1/dna_revisions',worker,{workspace_id:w,revision:999}));
+// Real PostgREST contracts: no service-role credentials or mocked identities.
+for(const session of [owner,manager,worker]){
+ const snapshot=await rpc(session,'workspace_snapshot',{p_workspace:w});
+ for(const field of ['cases','shards','merit'])assert.ok(Array.isArray(snapshot[field]),field);
+ assert.ok(snapshot.shards.some(x=>x.id===shard));
+ const logs=await rpc(session,'list_work_logs',{w});
+ assert.ok(Array.isArray(logs));
+ assert.ok(logs.some(x=>x.shard_id===shard&&Number(x.minutes)===120&&x.confirmed===true));
+}
+for(const session of [owner,manager]){
+ const resources=await rpc(session,'resource_snapshot',{w});
+ assert.ok(Array.isArray(resources.inventory)&&Array.isArray(resources.reservations));
+ const rail=resources.inventory.find(x=>x.sku==='rail');
+ assert.equal(Number(rail.quantity),4);
+ assert.equal(Number(rail.reserved),3);
+ const dna=await rpc(session,'company_dna',{w});
+ assert.ok(Array.isArray(dna.teams)&&typeof dna.merit==='object');
+}
+for(const session of [worker,outsider]){
+ await assert.rejects(rpc(session,'resource_snapshot',{w}));
+ await assert.rejects(rpc(session,'company_dna',{w}));
+}
+for(const session of [manager,worker,outsider]){
+ await assert.rejects(rpc(session,'case_finance',{p_case:c}));
+}
+const finance=await rpc(owner,'case_finance',{p_case:c});
+assert.equal(Number(finance.paid_cents),25000);
+assert.equal(Number(finance.outstanding_cents),0);
+for(const session of [owner,worker]){
+ const payments=await rpc(session,'payment_history',{p_case:c});
+ assert.equal(payments.length,2);
+ assert.equal(payments.reduce((n,p)=>n+Number(p.amount_cents),0),25000);
+ assert.ok(payments.every(p=>p.shard_id===shard&&p.bank_reference&&p.confirmed_at));
+}
+assert.deepEqual(await rpc(manager,'payment_history',{p_case:c}),[]);
+for(const [name,args] of [['workspace_snapshot',{}],['record_bank_payment',{p_id:id(),p_shard:shard,p_amount:1}],['reserve_material',{i:id(),c,k:'rail'}],['learning_confirm_result',{f:forecast}]]){
+ await assert.rejects(rpc(owner,name,args),/HTTP (400|404)/);
+}
 await request('/auth/v1/logout',worker);
 const again=await request('/auth/v1/token?grant_type=password',null,{email:worker.user.email,password});
 const snap=await rpc(again,'workspace_snapshot',{p_workspace:w});
