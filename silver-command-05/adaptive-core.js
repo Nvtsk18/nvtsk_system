@@ -5,7 +5,7 @@ const nonneg=(v,n)=>{if(typeof v!=="number"||!Number.isFinite(v)||v<0)throw new 
 const positive=(v,n)=>{nonneg(v,n);if(!v)throw new RangeError(n);return v};
 function time({units,people,hoursPerDay=8,hoursPerUnit=1.2,extraPersonHours=0}){
 const personHours=nonneg(units,"units")*positive(hoursPerUnit,"hoursPerUnit")+nonneg(extraPersonHours,"extraPersonHours");
-return {personHours,days:personHours/(positive(people,"people")*positive(hoursPerDay,"hoursPerDay"))};
+if(!Number.isSafeInteger(people)||people<1)throw new RangeError("people");const days=personHours/(people*positive(hoursPerDay,"hoursPerDay"));if(!Number.isFinite(personHours)||!Number.isFinite(days))throw new RangeError("Time overflow");return {personHours,days};
 }
 function capacity(requirements,stock){
 const rows=Object.entries(requirements).map(([sku,qty])=>({sku,capacity:Math.floor(nonneg(stock[sku]??0,sku)/positive(qty,sku))}));
