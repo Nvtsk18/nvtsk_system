@@ -1,0 +1,43 @@
+name: NVTSK QA Lab
+on:
+  push:
+    branches: [grid-mobile-adaptive]
+  pull_request:
+    paths: ['silver-command-05/**', 'supabase/**', '.github/workflows/nvtsk-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node silver-command-05/system-engine.test.cjs
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require versioned database schema
+        run: |
+          test -d supabase/migrations
+          test -n "$(find supabase/migrations -name '*.sql' -print -quit)"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Initialize local environment
+        run: |
+          if [ ! -f supabase/config.toml ]; then supabase init; fi
+          supabase start
+          supabase db reset --local
+      - name: Run local SQL integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f silver-command-05/tests/quality-finance.sql
+      - name: Stop local services
+        if: always()
+        run: supabase stop --no-backup
