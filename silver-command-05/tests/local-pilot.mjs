@@ -33,6 +33,9 @@ for(const [s,role] of [[worker,'member'],[manager,'manager']]){
 }
 const ownSpaces=await request('/rest/v1/workspaces?select=id',outsider,undefined,'GET');
 assert.equal(ownSpaces.some(row=>row.id===w),false);
+const revisions=s=>request('/rest/v1/dna_revisions?workspace_id=eq.'+w+'&select=revision',s,undefined,'GET');
+assert.equal((await revisions(outsider)).length,0);
+const initialRevision=Number((await revisions(worker))[0].revision);
 const team=await rpc(owner,'team_create',{w,n:'PV'});
 await rpc(owner,'team_membership',{t:team,u:worker.user.id,active:true});
 const c=id(), shard=id(), op=id();
@@ -90,6 +93,9 @@ assert.equal(Number(company.teams.find(t=>t.id===team).merit.HAND),250);
 await rpc(owner,'learning_confirm_result',{f:forecast,u:2});
 const history=await rpc(owner,'learning_history',{w});
 assert.equal(Number(history.forecasts.find(f=>f.id===forecast).result.actual_minutes),120);
+assert.ok(Number((await revisions(worker))[0].revision)>initialRevision);
+assert.equal((await revisions(outsider)).length,0);
+await assert.rejects(request('/rest/v1/dna_revisions',worker,{workspace_id:w,revision:999}));
 await request('/auth/v1/logout',worker);
 const again=await request('/auth/v1/token?grant_type=password',null,{email:worker.user.email,password});
 const snap=await rpc(again,'workspace_snapshot',{p_workspace:w});
