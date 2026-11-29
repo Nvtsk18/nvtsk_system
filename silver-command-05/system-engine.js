@@ -19,6 +19,7 @@ if(type==="shard.accepted"||type==="quality.clientAccepted")continue;
 if(reducers[type])throw Error("Reducer collision");
 reducers[type]=(s,e)=>{s[name]=fn(s[name],e);return s;};
 }}
+for(const type of ["quality.submitted","quality.masterAccepted","quality.returned"]){const original=reducers[type];reducers[type]=(s,e)=>{if(!Object.prototype.hasOwnProperty.call(s.merit.shards,e.payload.shardId))throw Error("Unknown shard");return original(s,e);};}
 reducers["quality.clientAccepted"]=(s,e)=>{
 s.quality=quality.reducers["quality.clientAccepted"](s.quality,e);
 s.merit=merit.reducers["shard.accepted"](s.merit,e);
