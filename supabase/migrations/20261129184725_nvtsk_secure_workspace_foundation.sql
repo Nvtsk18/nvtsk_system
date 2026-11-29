@@ -1,0 +1,18 @@
+create table public.workspaces(id uuid primary key default gen_random_uuid(), name text not null, created_at timestamptz not null default now());
+create table public.profiles(id uuid primary key references auth.users(id) on delete cascade, nickname text not null);
+create table public.workspace_members(workspace_id uuid references public.workspaces(id), user_id uuid references auth.users(id), role text not null check(role in ('owner','manager','member')), primary key(workspace_id,user_id));
+create table public.workspace_journals(workspace_id uuid primary key references public.workspaces(id), revision bigint not null default 0 check(revision>=0), events jsonb not null default '[]'::jsonb check(jsonb_typeof(events)='array'));
+alter table public.workspaces enable row level security;
+alter table public.profiles enable row level security;
+alter table public.workspace_members enable row level security;
+alter table public.workspace_journals enable row level security;
+create policy own_profile_read on public.profiles for select to authenticated using(id=auth.uid());
+create policy own_profile_insert on public.profiles for insert to authenticated with check(id=auth.uid());
+create policy own_profile_update on public.profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
+create policy own_membership on public.workspace_members for select to authenticated using(user_id=auth.uid());
+create policy workspace_read on public.workspaces for select to authenticated using(exists(select 1 from public.workspace_members m where m.workspace_id=id and m.user_id=auth.uid()));
+revoke all on public.workspace_journals from anon,authenticated;
+revoke insert,update,delete on public.workspace_members,public.workspaces from anon,authenticated;
+create function public.create_workspace(p_name text) returns uuid language plpgsql security definer set search_path='' as $$ declare wid uuid; begin if auth.uid() is null or length(trim(coalesce(p_name,''))) not between 1 and 120 then raise exception 'Invalid workspace'; end if; insert into public.workspaces(name) values(trim(p_name)) returning id into wid; insert into public.workspace_members values(wid,auth.uid(),'owner'); insert into public.workspace_journals(workspace_id) values(wid); return wid; end $$;
+revoke all on function public.create_workspace(text) from public,anon;
+grant execute on function public.create_workspace(text) to authenticated;;
