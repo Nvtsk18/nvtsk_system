@@ -21,3 +21,6 @@ pre,.metrics{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}iframe{wid
 .toggle{display:flex;gap:8px}.field{display:block;margin-top:8px}#workspace>select{width:100%}
 
 .metrics dl{white-space:normal} dd{overflow-wrap:anywhere;text-align:right} .metrics:empty{display:none}
+
+/* Finance DNA: compact silver surfaces and readable payment states */
+.finance-dna{min-width:0;background:linear-gradient(145deg,#252a31,#12161c);border:1px solid #66717e;border-radius:20px;padding:16px;color:#e8edf4}.finance-caption{color:#aeb8c5;font-size:.8rem}.finance-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.finance-payment{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;border:1px solid #454e5a;border-radius:14px;padding:12px;background:#1b2028;margin-block:8px}.finance-payment strong{font-size:1.15rem;font-variant-numeric:tabular-nums}.finance-payment small,.finance-payment button{grid-column:1/-1;overflow-wrap:anywhere;min-width:0}.finance-confirmed,.finance-pending{font-size:.75rem;text-align:right;overflow-wrap:anywhere}.finance-confirmed{color:#a8d9bd}.finance-pending{color:#e6c58b}.finance-dna input{max-width:100%;box-sizing:border-box}.finance-dna [hidden]{display:none!important}@media(max-width:350px){.finance-metrics{grid-template-columns:1fr}}
