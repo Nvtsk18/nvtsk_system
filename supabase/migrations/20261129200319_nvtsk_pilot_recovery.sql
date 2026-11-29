@@ -4,7 +4,7 @@ returns boolean language plpgsql stable security definer set search_path = '' as
 begin
   if not exists (
     select 1 from public.evidence_files f
-    where f.id = p_id and f.case_id = p_case and f.shard_id = p_shard
+    where f.id = p_id and f.case_id = p_case and f.shard_id is not distinct from p_shard
       and f.uploader = auth.uid() and public.evidence_access(f.id::text, true)
   ) then raise exception 'Evidence unavailable' using errcode='42501'; end if;
   return exists (select 1 from storage.objects where bucket_id='nvtsk-evidence' and name=p_id::text);
