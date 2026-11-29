@@ -31,11 +31,11 @@ const c=await connectCloud(()=>raw), el=id=>document.getElementById(id), val=id=
 const mobile=setupMobile(el);
 const status=t=>el("status").textContent=t;
 const bind=(id,fn)=>el(id).addEventListener("click",async event=>{event.preventDefault();el(id).disabled=true;try{const ticket=epoch,message=await fn();if(ticket===epoch&&message!==false&&mutationKinds[id])void dna.emit(mutationKinds[id]);if(message!==false)status(typeof message==="string"?message:"Операция выполнена");}catch(e){status(e.message||String(e));}finally{el(id).disabled=false;}});
-let queue=null, epoch=0;
+let queue=null, epoch=0, dnaChannel=null, dnaPoll=null;
 const dna=dnaEvents({context:()=>principal&&val('spaces')?JSON.stringify([epoch,principal,val('spaces'),val('caseid'),val('shardid')]):null,readers:{profile:refresh,team:teamRefresh,company:companyRefresh,finance:refreshFinance,time:timeRefresh,resource:resourceRefresh,learning:learnRefresh,adaptive:adaptiveRefresh},onError:(name,e)=>console.warn('DNA refresh',name,e.message)});
 const mutationKinds={pay:'payment',confirm:'payment',confirmTime:'time',logTime:'time',stockAdd:'resource',reserve:'resource',issue:'resource',cancelReserve:'resource',teamCreate:'team',teamJoin:'team',teamLeave:'team',teamAssign:'team',saveForecast:'learning',saveResult:'learning',saveFeedback:'learning',dealAccept:'deal',available:'availability'};
 function detach() {
-  epoch++; dna.reset(); queue?.close(); queue=null;
+  epoch++; dna.reset(); if(dnaChannel)raw.removeChannel(dnaChannel);dnaChannel=null;clearInterval(dnaPoll);dnaPoll=null; queue?.close(); queue=null;
   el('queueStatus').textContent=''; el('uploadStatus').textContent='';
   el('evidence').value=''; el('inviteCode').textContent='';
   el('quality').replaceChildren();el('trust').textContent='';el('individual').replaceChildren(); el('creator').textContent=''; el('caseFeed').replaceChildren();
@@ -48,7 +48,15 @@ async function attach() {
   if(!w)return;
   const next=await authenticatedQueue(raw,w);
   if(ticket!==epoch || val('spaces')!==w){next.close();return;}
-  queue=next; queueLabel();
+  queue=next; queueLabel(); connectDNA(w,ticket);
+}
+function connectDNA(w,ticket){
+ let revision=null,busy=false;
+ const valid=()=>ticket===epoch&&w===val('spaces');
+ const changed=()=>{if(valid())void dna.emit('remote');};
+ const poll=async()=>{if(!valid()||busy||document.hidden)return;busy=true;try{const {data,error}=await raw.from('dna_revisions').select('revision').eq('workspace_id',w).maybeSingle();if(error||!valid())return;const next=data?.revision??null;if(next!==revision){revision=next;changed();}}finally{busy=false;}};
+ dnaChannel=raw.channel('dna:'+w,{config:{private:true}}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).on('postgres_changes',{event:'INSERT',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).subscribe(state=>{if(state==='SUBSCRIBED')changed();});
+ dnaPoll=setInterval(()=>poll().catch(()=>{}),30000);void poll().catch(()=>{});
 }
 function queueLabel(){
   el('queueStatus').textContent=queue?.durable?(queue.pending().length?'Ожидают отправки: '+queue.pending().length:''):'Для изменений нужен интернет';
