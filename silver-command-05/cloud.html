@@ -161,19 +161,20 @@ bind("match",async()=>{
 bind("pay",async()=>{
  const shard=val("shardid"),amount=Number(val("amount")),ticket=epoch;
  if(!shard||!Number.isSafeInteger(amount)||amount<=0)throw Error('Выберите Shard и сумму в евроцентах');
- const key=JSON.stringify(['nvtsk.payment.v1',principal,val('spaces'),shard]);
+ const reference=prompt('Уникальный идентификатор банковской транзакции')?.trim();if(!reference||reference.length<3)throw Error('Укажите банковский идентификатор');
+ const key=JSON.stringify(['nvtsk.payment.v2',principal,reference.toLowerCase()]);
  if(!globalThis.navigator?.locks)throw Error('Для безопасной регистрации платежа нужен браузер с Web Locks');
  return navigator.locks.request(key,async()=>{
  if(ticket!==epoch||shard!==val('shardid'))throw Error('Контекст изменился');
- const pending=JSON.parse(localStorage.getItem(key)||'null')||{id:crypto.randomUUID(),amount};
- if(pending.amount!==amount)throw Error('Сначала повторите отправку прежней суммы: '+pending.amount+' центов');
+ const pending=JSON.parse(localStorage.getItem(key)||'null')||{id:crypto.randomUUID(),amount,shard};
+ if(pending.amount!==amount||pending.shard!==shard)throw Error('Сначала повторите отправку прежней суммы: '+pending.amount+' центов');
  localStorage.setItem(key,JSON.stringify(pending));
- try{await api.finance.payment(pending.id,shard,amount);}catch(error){
+ let receipt;try{receipt=await api.finance.payment(pending.id,shard,amount,reference);}catch(error){
    if(error.code==='P0001'&&error.message==='Invalid payment')localStorage.removeItem(key);
    throw error;
  }
  localStorage.removeItem(key);
- if(ticket===epoch&&shard===val('shardid'))el("paymentid").value=pending.id;
+ if(ticket===epoch&&shard===val('shardid'))el("paymentid").value=receipt;
  });
 });
 bind("confirm",()=>api.finance.confirm(val("paymentid")));
