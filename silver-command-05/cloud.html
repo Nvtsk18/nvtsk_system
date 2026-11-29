@@ -55,7 +55,7 @@ function connectDNA(w,ticket){
  const valid=()=>ticket===epoch&&w===val('spaces');
  const changed=()=>{if(valid())void dna.emit('remote');};
  const poll=async()=>{if(!valid()||busy||document.hidden)return;busy=true;try{const {data,error}=await raw.from('dna_revisions').select('revision').eq('workspace_id',w).maybeSingle();if(error||!valid())return;const next=data?.revision??null;if(next!==revision){revision=next;changed();}}finally{busy=false;}};
- dnaChannel=raw.channel('dna:'+w,{config:{private:true}}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).on('postgres_changes',{event:'INSERT',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).subscribe(state=>{if(state==='SUBSCRIBED')changed();});
+ dnaChannel=raw.channel('dna:'+w).on('postgres_changes',{event:'UPDATE',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).on('postgres_changes',{event:'INSERT',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).subscribe(state=>{if(state==='SUBSCRIBED')changed();});
  dnaPoll=setInterval(()=>poll().catch(()=>{}),30000);void poll().catch(()=>{});
 }
 function queueLabel(){
@@ -204,7 +204,7 @@ async function refreshFinance(){
  const root=el('paymentHistory');root.replaceChildren();
  if(!rows.length)root.textContent='Нет зарегистрированных платежей';
  for(const p of rows){const card=document.createElement('article');card.className='finance-payment';const amount=document.createElement('strong');amount.textContent=eur(p.amount_cents);const state=document.createElement('span');state.className=p.confirmed_at?'finance-confirmed':'finance-pending';state.textContent=p.confirmed_at?'Подтверждён':'Ожидает подтверждения';const ref=document.createElement('small');ref.textContent=p.bank_reference||'Историческая запись';card.append(amount,state,ref);
- if(!p.confirmed_at&&snap.shards.some(s=>s.id===p.shard_id&&s.member_id===user)){const button=document.createElement('button');button.textContent='Подтвердить получение';button.onclick=async()=>{button.disabled=true;try{if(ticket!==epoch||c!==val('caseid'))return;await api.finance.confirm(p.id);await refreshFinance();if(ticket===epoch)void dna.emit('payment');}catch(e){status(e.message);button.disabled=false;}};card.append(button);}root.append(card);}
+ if(!p.confirmed_at&&(snap.shards||[]).some(s=>s.id===p.shard_id&&s.member_id===user)){const button=document.createElement('button');button.textContent='Подтвердить получение';button.onclick=async()=>{button.disabled=true;try{if(ticket!==epoch||c!==val('caseid'))return;await api.finance.confirm(p.id);await refreshFinance();if(ticket===epoch)void dna.emit('payment');}catch(e){status(e.message);button.disabled=false;}};card.append(button);}root.append(card);}
 }
 bind('finance',refreshFinance);
 let dialogEpoch=0, channel=null, channelId=null, polling=null;
@@ -227,7 +227,7 @@ async function deals(){clearDeal();const w=val("spaces"),caseId=val("caseid"),ep
 bind("dealCreate",async()=>{const id=await api.deals.create(val("caseid"),val("member"),val("dealKind"),terms());await deals();el("dealList").value=id;await readDeal();});
 bind("dealRefresh",deals);
 bind("dealPropose",async()=>{if(!selectedDeal)throw Error("Выберите сделку");await api.deals.propose(selectedDeal.id,selectedDeal.version,terms());await deals();});
-bind("dealAccept",async()=>{if(!selectedDeal)throw Error("Выберите сделку");if(!confirm("Подтвердить показанную версию условий?"))return;await api.deals.accept(selectedDeal.id,selectedDeal.version);await refresh();await deals();});
+bind("dealAccept",async()=>{if(!selectedDeal)throw Error("Выберите сделку");if(!confirm("Подтвердить показанную версию условий?"))return false;await api.deals.accept(selectedDeal.id,selectedDeal.version);await refresh();await deals();});
 el("dealList").addEventListener("change",()=>readDeal().catch(e=>status(e.message)));
 for(const id of ["spaces","caseid"])el(id).addEventListener("change",()=>{clearDeal();el("dealList").replaceChildren();});
 el("logout").addEventListener("click",()=>{clearDeal();el("dealList").replaceChildren();});
@@ -259,7 +259,7 @@ async function learnRefresh(){const w=val("spaces"),c=val("caseid"),t=val("learn
 metrics(el('learnView'),[['Подтверждённые Case',model.cases],['Прогноз, чел.-ч',predicted?.minutes!=null?(predicted.minutes/60).toFixed(1):'Недостаточно данных'],['Средняя ошибка, мин',model.forecast.meanAbsoluteErrorMinutes?.toFixed(0)]]);}
 bind("learnRefresh",learnRefresh);
 bind("saveForecast",async()=>{const cId=val("caseid"),assignment=await learnRPC("case_team",{c:cId});if(!assignment)throw Error("Назначьте бригаду на Case");await learnRPC("team_forecast",{c:cId,t:assignment.team_id,k:val("learnType"),u:Number(val("learnUnits")),m:Number(val("learnMinutes"))});await learnRefresh();});
-bind("saveResult",async()=>{if(!window.confirm("Подтвердить фактический объём?"))return;await learnRPC("learning_confirm_result",{f:val("learnForecast"),u:Number(val("learnUnits"))});await learnRefresh();});
+bind("saveResult",async()=>{if(!window.confirm("Подтвердить фактический объём?"))return false;await learnRPC("learning_confirm_result",{f:val("learnForecast"),u:Number(val("learnUnits"))});await learnRefresh();});
 bind("saveFeedback",async()=>{await learnRPC("learning_record_feedback",{c:val("caseid"),k:val("feedbackKind"),o:val("feedbackOutcome")});await learnRefresh();});
 for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{el("learnView").textContent="";el("learnForecast").replaceChildren();});
 let teamRows=[];
@@ -268,7 +268,7 @@ async function teamPassport(){const w=val("spaces"),c=val("caseid"),t=teamRows.f
 bind("teamCreate",async()=>{await learnRPC("team_create",{w:val("spaces"),n:val("teamName")});await teamRefresh();});
 bind("teamRefresh",teamRefresh);
 for(const [id,active] of [["teamJoin",true],["teamLeave",false]])bind(id,async()=>{await learnRPC("team_membership",{t:val("teamSelect"),u:val("member"),active});await teamRefresh();});
-bind("teamAssign",async()=>{if(!confirm("Зафиксировать состав бригады для Case?"))return;await learnRPC("assign_case_team",{c:val("caseid"),t:val("teamSelect")});await teamPassport();});
+bind("teamAssign",async()=>{if(!confirm("Зафиксировать состав бригады для Case?"))return false;await learnRPC("assign_case_team",{c:val("caseid"),t:val("teamSelect")});await teamPassport();});
 el("teamSelect").addEventListener("change",()=>teamPassport().catch(e=>status(e.message)));
 for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{teamRows=[];el("teamSelect").replaceChildren();el("teamPassport").textContent="";});
 bind("teamMatch",async()=>{const ticket=epoch,w=val("spaces"),caseId=val("caseid"),t=val("learnType").trim(),units=Number(val("learnUnits")),requiredMinutes=Number(val("requiredMinutes")),requiredSkills=val("skills").split(",").map(x=>x.trim()).filter(Boolean);if(!w||!caseId||!t||!(units>0)||!val("requiredMinutes")||!Number.isInteger(requiredMinutes)||requiredMinutes<0)throw Error("Заполните требования Case");const b=new Date(),e=new Date(b.getTime()+86400000);const [teams,h,grid]=await Promise.all([learnRPC("team_list",{w}),learnRPC("learning_history",{w}),api.grid.readiness(caseId,materialNeeds(),requiredSkills,requiredMinutes,b.toISOString(),e.toISOString(),el("needsTransport").checked)]);if(ticket!==epoch||w!==val("spaces")||caseId!==val("caseid"))return;const models={};for(const team of teams){const unique=new Map();for(const f of h.forecasts.filter(x=>x.team_id===team.id&&x.work_type===t&&x.result).sort((a,b)=>a.created_at.localeCompare(b.created_at))){if(!unique.has(f.case_id))unique.set(f.case_id,{caseId:f.case_id,teamId:team.id,workType:t,confirmed:true,units:Number(f.result.actual_units),actualMinutes:Number(f.result.actual_minutes),predictedMinutes:Number(f.predicted_minutes)});}models[team.id]=learn([...unique.values()],{teamId:team.id,workType:t});}const results=matchTeams({teams,candidates:grid.candidates,requiredSkills,requiredMinutes,grid,models,units,budgetCents:grid.finance?Number(grid.finance.budget_cents):null,rateCents:val("teamRate")?Math.round(Number(val("teamRate"))*100):null});const root=el("teamMatches");root.replaceChildren();for(const item of results){const card=document.createElement('section');metrics(card,[['Бригада',item.name],['Доступно, чел.-ч',(item.availableMinutes/60).toFixed(1)],['Препятствия',item.gaps.length],['Требуют проверки',item.unverified.length]]);root.append(card);}});
