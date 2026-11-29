@@ -39,7 +39,7 @@ function detach() {
   el('queueStatus').textContent=''; el('uploadStatus').textContent='';
   el('evidence').value='';el('bankReference').value='';el('amount').value='';el('paymentid').value='';el('paymentHistory').replaceChildren();el('financeEntry').hidden=true; el('inviteCode').textContent='';
   el('quality').replaceChildren();el('trust').textContent='';el('individual').replaceChildren(); el('creator').textContent=''; el('caseFeed').replaceChildren();
-  el('inviteTools').hidden=true;
+  el('inviteTools').hidden=true;for(const id of ['resourceView','timeView','teamPassport','companyView','learnView','adaptiveView','reservations','workLogs','teamSelect','learnForecast','dialogs'])el(id)?.replaceChildren();
   for(const node of el('workspace').querySelectorAll('.metrics, #messages, #adaptiveActions, #teamMatches, #unread'))node.replaceChildren();
   for (const id of ['caseid','member','shardid']) el(id).replaceChildren();
 }
@@ -211,7 +211,7 @@ let dialogEpoch=0, channel=null, channelId=null, polling=null;
 function stopLive(){if(channel)raw.removeChannel(channel);channel=null;channelId=null;if(polling)clearInterval(polling);polling=null;}
 function live(){const d=val("dialogs");if(d===channelId)return;stopLive();if(!d)return;channelId=d;const refreshLive=()=>{if(channelId===d&&!document.hidden)messages().catch(e=>status(e.message));};channel=raw.channel("dialog:"+d,{config:{private:true}}).on("broadcast",{event:"changed"},refreshLive).subscribe();polling=setInterval(refreshLive,15000);}
 raw.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")stopLive();});
-async function messages(){const epoch=++dialogEpoch,d=val("dialogs"),w=val("spaces");el("messages").replaceChildren();if(!d)return;const rows=await api.chat.messages(d);if(epoch!==dialogEpoch||d!==val("dialogs")||w!==val("spaces"))return;for(const m of rows){const p=document.createElement("p");p.textContent=m.body;el("messages").append(p);}for(const m of rows){await api.chat.read(m.id);}el("unread").textContent=String(await api.chat.unread());}
+async function messages(){const epoch=++dialogEpoch,d=val("dialogs"),w=val("spaces");el("messages").replaceChildren();if(!d)return;const rows=await api.chat.messages(d);if(epoch!==dialogEpoch||d!==val("dialogs")||w!==val("spaces"))return;for(const m of rows){const p=document.createElement("p");p.textContent=m.body;el("messages").append(p);}for(const m of rows){if(epoch!==dialogEpoch||d!==val('dialogs')||w!==val('spaces'))return;await api.chat.read(m.id);}const unread=await api.chat.unread();if(epoch===dialogEpoch&&d===val('dialogs')&&w===val('spaces'))el('unread').textContent=String(unread);}
 async function dialogs(){const ticket=epoch,w=val("spaces");const rows=await api.chat.dialogs();if(ticket!==epoch||w!==val("spaces"))return;const old=val("dialogs");el("dialogs").replaceChildren();for(const d of rows.filter(x=>x.workspace_id===w)){const o=document.createElement("option");o.value=d.id;o.textContent=d.shard_id?"Shard "+d.shard_id.slice(0,8):d.case_id?"Case "+d.case_id.slice(0,8):"Диалог";el("dialogs").append(o);}if([...el("dialogs").options].some(o=>o.value===old))el("dialogs").value=old;live();await messages();}
 bind("newdialog",async()=>{const w=val("spaces"),c=val("caseid"),s=val("context")==="shard"?val("shardid"):null;if(!c||!val("member")||(val("context")==="shard"&&!s))throw Error("Выберите объект и участника");const id=await api.chat.create(w,[val("member")],c,s);await dialogs();el("dialogs").value=id;live();await messages();});
 bind("dialogsrefresh",dialogs);
@@ -250,7 +250,7 @@ async function adaptiveRefresh(){const w=val("spaces"),caseId=val("caseid"),epoc
 const labels={clear:'Подтверждено',candidate:'Есть кандидат',gap:'Есть препятствие',unknown:'Требует проверки'};
 metrics(el('adaptiveView'),result.checks.map(x=>[titles[x.key],labels[x.status]]));renderActions(result,w,caseId);}
 bind("adaptiveRefresh",adaptiveRefresh);
-async function adaptiveTick(){if(adaptiveBusy||document.hidden||el("workspace").hidden||!val("caseid"))return;adaptiveBusy=true;try{await adaptiveRefresh();}catch(e){el("adaptiveView").textContent="Оценка недоступна: "+e.message;}finally{adaptiveBusy=false;}}
+async function adaptiveTick(){const ticket=epoch;if(adaptiveBusy||document.hidden||el("workspace").hidden||!val("caseid"))return;adaptiveBusy=true;try{await adaptiveRefresh();}catch(e){if(ticket===epoch)el("adaptiveView").textContent="Оценка недоступна: "+e.message;}finally{adaptiveBusy=false;}}
 for(const id of ["stockAdd","reserve","issue","cancelReserve","logTime","confirmTime","dealAccept","dealPropose","available"])el(id).addEventListener("click",()=>setTimeout(adaptiveTick,1500));
 for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{++adaptiveEpoch;el("adaptiveView").textContent="";el("adaptiveActions").replaceChildren();});
 setInterval(adaptiveTick,15000);
