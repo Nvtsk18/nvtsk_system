@@ -41,6 +41,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(15000)
     errors = []
     page.on("pageerror",lambda e: errors.append(str(e)))
+    page.on("response",lambda r: print("API",r.status,urlsplit(r.url).path,flush=True) if r.status>=400 and r.url.startswith(base) else None)
     page.goto(f"http://127.0.0.1:{server.server_port}/cloud.html")
     def tab(name):
         page.locator(f'nav [data-tab="{name}"]').click()
@@ -104,7 +105,8 @@ with sync_playwright() as pw:
     assert len(requests)==1, "Retry registered additional evidence"
     logout()
     login("outsider")
-    expect(page.locator("#spaces option")).to_have_count(0)
+    expect(page.locator("#spaces option")).to_have_count(1)
+    expect(page.locator("#spaces")).to_have_value(fixture["otherWorkspace"])
     expect(page.locator("#caseid option")).to_have_count(0)
     assert not errors,errors
     browser.close()

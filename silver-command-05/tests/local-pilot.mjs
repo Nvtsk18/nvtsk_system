@@ -53,6 +53,8 @@ for(const session of [owner,manager,worker]){
   const rows=await allRevisions(session);
   assert.ok(rows.length>0 && rows.every(row=>row.workspace_id===w));
 }
+for(const member of [owner,manager,worker])assert.deepEqual((await rpc(member,'my_workspaces')).map(row=>row.id),[w]);
+assert.deepEqual((await rpc(outsider,'my_workspaces')).map(row=>row.id),[otherWorkspace]);
 const otherRows=await allRevisions(outsider);
 assert.ok(otherRows.length>0 && otherRows.every(row=>row.workspace_id===otherWorkspace));
 await assert.rejects(allRevisions(null),/HTTP (401|403)/);
@@ -177,6 +179,6 @@ console.log('Local Auth, workspaces, Grid, agreements, real Storage, acceptance,
 if(process.env.PILOT_FIXTURE){
   await writeFile(process.env.PILOT_FIXTURE,JSON.stringify({
     owner:owner.user.email,worker:worker.user.email,workerId:worker.user.id,
-    outsider:outsider.user.email,password,workspace:w,caseId:c
+    outsider:outsider.user.email,otherWorkspace,password,workspace:w,caseId:c
   }),{mode:0o600,flag:'wx'});
 }
