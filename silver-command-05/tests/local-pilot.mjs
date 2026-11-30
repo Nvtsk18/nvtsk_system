@@ -55,6 +55,11 @@ for(const session of [owner,manager,worker]){
 }
 for(const member of [owner,manager,worker])assert.deepEqual((await rpc(member,'my_workspaces')).map(row=>row.id),[w]);
 assert.deepEqual((await rpc(outsider,'my_workspaces')).map(row=>row.id),[otherWorkspace]);
+const postId=id(),post={w,i:postId,message:'Material delivery confirmed'};
+await Promise.all([rpc(worker,'publish_grid_post',post),rpc(worker,'publish_grid_post',post)]);
+const posts=await rpc(owner,'workspace_grid_feed',{w});
+assert.equal(posts.length,1);assert.equal(posts[0].author,worker.user.id);assert.equal(posts[0].body,post.message);
+assert.deepEqual(await rpc(outsider,'workspace_grid_feed',{w}),[]);
 const otherRows=await allRevisions(outsider);
 assert.ok(otherRows.length>0 && otherRows.every(row=>row.workspace_id===otherWorkspace));
 await assert.rejects(allRevisions(null),/HTTP (401|403)/);
