@@ -7,15 +7,15 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 root=Path(__file__).resolve().parents[2]
-server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(SimpleHTTPRequestHandler,directory=root))
-Thread(target=server.serve_forever,daemon=True).start()
-url=f"http://127.0.0.1:{server.server_port}/silver-command-05/"
 out=Path(os.environ.get("QA_IMAGES","/tmp/nvtsk-visual"));out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
     engine=getattr(pw,os.environ.get("ENGINE","chromium"))
     options={"executable_path":os.environ["QA_EXECUTABLE"],"args":["--no-sandbox","--disable-gpu"]} if os.environ.get("QA_EXECUTABLE") else {}
     browser=engine.launch(**options)
     for width in (320,375,390,430,1440):
+        server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(SimpleHTTPRequestHandler,directory=root))
+        Thread(target=server.serve_forever,daemon=True).start()
+        url=f"http://127.0.0.1:{server.server_port}/silver-command-05/"
         ctx=browser.new_context(viewport={"width":width,"height":844})
         page=ctx.new_page()
         errors=[]
@@ -69,12 +69,11 @@ with sync_playwright() as pw:
         expect(page.locator('#app')).to_contain_text('QA Roof')
         page.evaluate("navigator.serviceWorker.ready")
         page.wait_for_function("!!navigator.serviceWorker.controller",timeout=25000)
-        ctx.set_offline(True)
+        server.shutdown()
+        server.server_close()
         page.reload(wait_until='domcontentloaded')
         expect(page.locator('#app')).to_contain_text('QA Roof')
-        ctx.set_offline(False)
         assert not errors,errors
         ctx.close()
     browser.close()
-server.shutdown()
 print("Local First UI passed: registration, dashboard, Case, Shard, Lager, navigation, persistent session and offline reload at five widths.")

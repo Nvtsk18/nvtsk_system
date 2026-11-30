@@ -27,6 +27,8 @@ jobs:
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
     steps:
       - uses: actions/checkout@v4
       - name: Require versioned database schema
@@ -39,7 +41,20 @@ jobs:
       - name: Initialize local environment
         run: |
           if [ ! -f supabase/config.toml ]; then supabase init; fi
-          supabase start
+          python - <<'PYCONFIG'
+          import os, pathlib, re, socket
+          config = pathlib.Path("supabase/config.toml")
+          text = re.sub(r'(?m)^project_id = ".*"$', 'project_id = "pilot-'+os.environ["GITHUB_RUN_ID"]+'-'+os.environ["GITHUB_RUN_ATTEMPT"]+'"', config.read_text())
+          sockets = []
+          def local_port(match):
+              sock = socket.socket()
+              sock.bind(("127.0.0.1", 0))
+              sockets.append(sock)
+              return match[1]+str(sock.getsockname()[1])
+          text = re.sub(r'(?m)^((?:port|shadow_port|inspector_port) = )\d+', local_port, text)
+          config.write_text(text)
+          PYCONFIG
+          supabase start --exclude studio,meta,analytics,vector,imgproxy,edge-runtime
           supabase db reset --local --no-seed
       - uses: actions/setup-node@v4
         with:
