@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NVTSK Cloud Workspace</title><link rel="stylesheet" href="cloud-mobile.css"><script src="vendor/supabase-2.119.2.js"></script><body>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NVTSK Cloud Workspace</title><link rel="stylesheet" href="cloud-mobile.css"><link rel="stylesheet" href="silver-mobile.css"><script src="vendor/supabase-2.119.2.js"></script><body>
 <header><img src="art/nvtsk-approved.webp" alt=""><b>NVTSK SYSTEM</b><a href="index.html">Local First</a></header><main>
 <p id="status" role="status">Подключение…</p>
 <section id="auth"><h1>Ваша бригада</h1><form id="credentials"><label>Email<input id="email" type="email" required autocomplete="email"></label><label>Пароль<input id="password" required minlength="6" type="password" autocomplete="current-password"></label><button type="submit" id="login">Войти</button><button type="button" id="signup">Создать аккаунт</button><button type="button" id="google" hidden>Войти через Google</button></form></section><div id="workspace" hidden><label>Пространство<select id="spaces"></select></label><nav id="cloudNav" aria-label="Навигация"><button data-tab="grid">Grid</button><button data-tab="workspace">Workspace</button><button data-tab="messages">Сообщения</button><button data-tab="profile">Профиль</button></nav>
@@ -9,6 +9,7 @@
 import {authenticatedQueue} from './offline-auth.mjs';
 import {dnaEvents} from './dna-events.mjs';
 import {setupMobile,metrics} from './cloud-mobile.mjs';
+import {enhanceSilver} from './silver-mobile.mjs';
 const {createClient} = window.supabase;
 import {connectCloud,cloudUrl,cloudKey} from "./cloud-client.js";
 import {planActions,confirmAction} from "./adaptive-actions.mjs";
@@ -31,6 +32,7 @@ const raw={auth:authenticated.auth,storage:dataClient.storage,
 const api=unifiedAPI(raw);
 const c=await connectCloud(()=>raw), el=id=>document.getElementById(id), val=id=>el(id).value;
 const mobile=setupMobile(el);
+enhanceSilver(el,mobile);
 const status=t=>el("status").textContent=t;
 const bind=(id,fn)=>el(id).addEventListener("click",async event=>{event.preventDefault();el(id).disabled=true;try{const ticket=epoch,message=await fn();if(ticket!==epoch)return;if(ticket===epoch&&message!==false&&mutationKinds[id])void dna.emit(mutationKinds[id]);if(message!==false)status(typeof message==="string"?message:"Операция выполнена");}catch(e){status(e.message||String(e));}finally{el(id).disabled=false;}});
 let workspaceRole=null, visibleShards=[];
