@@ -1,17 +1,11 @@
-export function assessCase({grid={},logs=[],agreements=[],caseId,requiredMinutes,requirementsConfirmed=false,evidence={}}){
- const checks=[]; const add=(key,status,detail)=>checks.push({key,status,detail});
- const flag=v=>v===true?'clear':v===false?'gap':'unknown';
- grid=grid??{};
- add('materials',!Array.isArray(grid.material_gaps)?'unknown':grid.material_gaps.length?'gap':'clear',grid.material_gaps??[]);
- add('transport',typeof grid.transport_gap!=='boolean'?'unknown':grid.transport_gap?'gap':'clear',grid.available_transport);
+import {assessDependencies} from './adaptive-core-rc1-proposal.mjs';
+export function assessCase({grid={},logs=[],agreements=[],caseId,requiredMinutes,requirementsConfirmed=false,shards=[]}){
+ const ids=new Set(shards.filter(s=>s.case_id===caseId).map(s=>s.id));
+ const confirmedMinutes=logs.filter(x=>x.confirmed===true&&(typeof caseId==='string'&&caseId.length>0&&(shards.length?ids.has(x.shard_id)&&(!x.case_id||x.case_id===caseId):x.case_id===caseId))&&Number.isFinite(Number(x.minutes))&&Number(x.minutes)>0).reduce((n,x)=>n+Number(x.minutes),0);
  const candidates=Array.isArray(grid.candidates)?grid.candidates:[];
- add('competence',evidence.teamConfirmed===true?'clear':evidence.teamConfirmed===false?'gap':candidates.some(x=>x.status==='candidate')?'candidate':!Array.isArray(grid.candidates)||candidates.some(x=>x.status==='unverified')?'unknown':'gap',candidates);
- const confirmedMinutes=logs.filter(x=>x.confirmed===true&&x.case_id===caseId&&Number.isSafeInteger(Number(x.minutes))&&Number(x.minutes)>0).reduce((n,x)=>n+Number(x.minutes),0);
- add('time',flag(evidence.scheduleConfirmed),{confirmedMinutes,requiredMinutes,note:'Actual hours are not a future schedule'});
  const relevant=agreements.filter(x=>x.case_id===caseId);
- add('deal',relevant.some(x=>x.kind==='base'&&x.accepted_version)?'clear':'unknown',{accepted:relevant.filter(x=>x.accepted_version).length,pending:relevant.filter(x=>!x.accepted_version).length});
- const f=grid.finance,v=f?.projected_contribution_cents;const valid=(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isSafeInteger(Number(v));
- add('finance',valid&&Number(v)<0?'gap':valid&&evidence.costsComplete===true?'clear':'unknown',f);
- const ready=requirementsConfirmed===true&&evidence.safetyConfirmed===true&&evidence.qualityConfirmed===true&&checks.every(x=>x.status==='clear');
- return {status:checks.some(x=>x.status==='gap')||evidence.safetyConfirmed===false||evidence.qualityConfirmed===false?'gaps':ready?'ready':'unverified',requirementsConfirmed,checks};
+ const core=assessDependencies({requirementsConfirmed,materialsConfirmed:Array.isArray(grid.material_gaps)?!grid.material_gaps.length:undefined,transportConfirmed:typeof grid.transport_gap==='boolean'?!grid.transport_gap:undefined,agreementConfirmed:relevant.some(x=>x.kind==='base'&&x.accepted_version)?true:undefined},{extended:true});
+ const status=k=>core.checks.find(x=>x.key===k).status;
+ const checks=[{key:'materials',status:status('materials'),detail:grid.material_gaps??[]},{key:'transport',status:status('transport'),detail:grid.available_transport},{key:'competence',status:candidates.some(x=>x.status==='candidate')?'candidate':!Array.isArray(grid.candidates)||candidates.some(x=>x.status==='unverified')?'unknown':'gap',detail:candidates},{key:'time',status:'unknown',detail:{confirmedMinutes,requiredMinutes,note:'Actual hours are not a future schedule'}},{key:'deal',status:status('agreement'),detail:{accepted:relevant.filter(x=>x.accepted_version).length,pending:relevant.filter(x=>!x.accepted_version).length}},{key:'finance',status:grid.finance&&Number(grid.finance.projected_contribution_cents)<0?'gap':'unknown',detail:grid.finance}];
+ return {status:checks.some(x=>x.status==='gap')?'gaps':'unverified',requirementsConfirmed,checks};
 }

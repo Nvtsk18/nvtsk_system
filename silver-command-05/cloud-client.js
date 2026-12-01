@@ -7,7 +7,7 @@ const rpc=(name,args)=>unwrap(client.rpc(name,args));
 return Object.freeze({
 session:()=>unwrap(client.auth.getSession()),
 signIn:(email,password)=>unwrap(client.auth.signInWithPassword({email,password})),
-signUp:(email,password)=>unwrap(client.auth.signUp({email,password})),
+signUp:(email,password,nickname)=>unwrap(client.auth.signUp({email,password,options:{data:nickname?{nickname}:{}}})),
 google:()=>unwrap(client.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}})),
 signOut:()=>unwrap(client.auth.signOut()),
 onAuthChange:fn=>client.auth.onAuthStateChange(fn).data.subscription,

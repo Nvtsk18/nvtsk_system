@@ -24,6 +24,7 @@ jobs:
       - run: node silver-command-05/tests/account-switch.test.mjs
       - run: node silver-command-05/tests/dna-events.test.mjs
       - run: node silver-command-05/tests/rpc-contract.test.mjs
+      - run: node --test silver-command-05/tests/mobile-context.test.mjs
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -70,11 +71,14 @@ jobs:
           source "$config"
           set +a
           fixture_dir="$(mktemp -d)"
-          trap 'rm -f "$config" "$fixture_dir/session.json"; rmdir "$fixture_dir"' EXIT
-          export PILOT_FIXTURE="$fixture_dir/session.json"
-          node silver-command-05/tests/local-pilot.mjs
+          trap 'rm -f "$config" "$fixture_dir"/session-*.json; rmdir "$fixture_dir"' EXIT
           python -m pip install --quiet playwright==1.55.0
-          python silver-command-05/tests/pilot-browser.py
+          python -m playwright install --with-deps webkit
+          for engine in chromium webkit; do
+            export ENGINE="$engine" PILOT_FIXTURE="$fixture_dir/session-$engine.json"
+            node silver-command-05/tests/local-pilot.mjs
+            python silver-command-05/tests/pilot-browser.py
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

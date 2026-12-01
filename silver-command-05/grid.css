@@ -273,3 +273,5 @@
 .embedded-atlas .region-details{display:none}
 .embedded-atlas .site-open .region-details{display:flex;max-height:calc(100% - 12px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;justify-content:flex-start;position:absolute;inset:auto 6px 6px;z-index:3;border:1px solid #62717b;border-radius:12px;background:#161c20f7;box-shadow:0 4px 14px #080c10aa;padding:10px 14px}
 .embedded-atlas .site-open .close-site{display:block;align-self:flex-end;min-width:44px;min-height:44px;font-size:20px}
+
+.embedded-atlas .region-open,.embedded-atlas .map-workspace-link{display:none}

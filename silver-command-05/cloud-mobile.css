@@ -29,3 +29,26 @@ pre,.metrics{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}iframe{wid
 .dna-metric-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;margin:10px 0}.dna-metric{min-width:0;padding:12px;border:1px solid #495460;border-radius:14px;background:linear-gradient(145deg,#292f37,#191e25);box-shadow:inset 0 1px 0 #ffffff0c}.dna-metric dt{font-size:.72rem;color:#aeb9c7;overflow-wrap:anywhere}.dna-metric dd{margin:6px 0 0;font-size:1rem;font-weight:650;color:#e8edf4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.dna-merit-bar{display:flex;overflow:hidden;border-radius:99px;height:9px;background:#313842;margin:12px 0}.dna-hand{background:#77828f}.dna-head{background:#a9b5c3}.dna-master{background:#e3e9f1}.dna-passport{border:1px solid #596572;border-radius:18px;padding:12px;margin-block:12px;background:linear-gradient(145deg,#252b33,#15191f);min-width:0}.dna-passport h3{margin:0 0 8px;font-size:1rem;color:#dce4ed}.dna-passport p{overflow-wrap:anywhere;color:#c4ceda}@media(max-width:350px){.dna-metric-grid{grid-template-columns:1fr!important}}
 
 .dna-center{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:16px}.dna-center-card{min-width:0;border:1px solid #56616e;border-radius:16px;padding:12px;background:linear-gradient(145deg,#2b323b,#171c23);color:#e4eaf2}.dna-center-card summary{cursor:pointer;min-height:44px;font-weight:650;overflow-wrap:anywhere}.dna-center-card[open]{grid-column:1/-1}.dna-center-card p{color:#b8c3d0;font-size:.85rem}.dna-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dna-links button{flex:1;min-width:0;overflow-wrap:anywhere}.dna-passport,#financeDNA{scroll-margin-top:20px}@media(max-width:350px){.dna-center{grid-template-columns:1fr}}
+
+.workspace-picker{display:flex;align-items:center;gap:12px}.workspace-picker select{flex:1;min-width:0;width:auto}
+.atlas-heading,.scope-tabs{display:flex;align-items:center;gap:8px}.atlas-heading{justify-content:space-between}.atlas-heading h2{margin:0}.atlas-heading button,.scope-tabs button{width:auto;flex:1;min-width:0}.map-caption{font-size:.82rem;color:var(--muted);margin:8px 0}
+#cloudNav{align-items:center}.create-sheet{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(280px,90vw);background:#1c2228;border:1px solid #66747f;border-radius:16px;padding:8px;box-shadow:0 12px 28px #0009}.create-sheet button{width:100%;font-size:1rem;display:block}
+#gridCreate summary{list-style:none;display:grid;place-items:center;cursor:pointer;width:46px;height:46px;border-radius:50%;border:1px solid #d2d7dd;color:#11171c;background:linear-gradient(145deg,#f3f4f6,#99a4ae);font-size:28px;line-height:1}
+#gridCreate summary::-webkit-details-marker{display:none}
+#cloudNav>[data-tab] span{display:block;font-size:1.1rem;line-height:1.2}
+#spaceSettings>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+#caseSummary:empty,#shardSummary:empty{display:none}
+@media(max-width:600px){
+ body>header{padding-block:8px}header img{width:34px;height:34px}header b{font-size:.93rem}header a{font-size:.8rem}
+ main{padding-top:10px!important}.workspace-picker{font-size:.8rem}section{border-radius:17px;padding:12px;margin-block:9px}
+ #atlas{background:linear-gradient(155deg,#242b31,#12171c 65%)}.atlas-heading .toggle{gap:2px;border:1px solid var(--line);border-radius:12px;background:#101418}
+ .atlas-heading .toggle button{border:0;margin:0;font-size:.88rem;padding:7px 14px}
+ #cloudNav>[data-tab]{font-size:.76rem;line-height:1.25;padding:5px 0;border-radius:10px}
+ #cloudNav>[aria-pressed=true]{background:#353e47;color:#ecf1f4;box-shadow:inset 0 1px #76828c}
+ #atlas iframe{height:clamp(352px,60dvh,510px)}.scope-tabs button{padding-inline:6px;font-size:.9rem}
+ #island{border-top:2px solid #99a7b2}#island h2{font-weight:600;letter-spacing:.02em}
+}
+
+#evidencePreview{display:block;max-width:100%;max-height:55vh;margin:10px auto;object-fit:contain;border-radius:12px}
+
+#gridTools>summary,#teamProfile details>summary{min-height:44px;align-content:center;font-weight:600;cursor:pointer}

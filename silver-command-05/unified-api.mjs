@@ -1,8 +1,10 @@
+import {readMethods} from './unified-api-read-extension.mjs';
 import {mediaEngine} from './media-engine.mjs';
 export function unifiedAPI(client){
 const rpc=async(name,args={})=>{const {data,error}=await client.rpc(name,args);if(error)throw error;return data;};
 return Object.freeze({
 auth:client.auth,
+read:readMethods(rpc),
 workspace:{snapshot:w=>rpc('workspace_snapshot',{p_workspace:w}),create:name=>rpc('create_workspace',{p_name:name}),invite:(w,email,role)=>rpc('invite_member',{p_workspace:w,p_email:email,p_role:role}),accept:id=>rpc('accept_invite',{p_invite:id})},
 sync:(w,id,command,payload)=>rpc('sync_operation',{p_workspace:w,p_operation:id,p_command:command,p_payload:payload}),
 media:mediaEngine(client),

@@ -86,7 +86,24 @@ await assert.rejects(rpc(owner,'reserve_material',{i:id(),c,k:'rail',q:2}));
 const log=id();
 await rpc(worker,'log_work',{i:log,s:shard,d:new Date().toISOString().slice(0,10),m:120});
 await rpc(manager,'confirm_work',{i:log});
-const evidence=await rpc(worker,'register_evidence',{p_case:c,p_shard:shard,p_filename:'roof.webp'});
+const registration={p_case:c,p_shard:shard,p_filename:'roof.webp',p_operation:id()};
+const registrations=await Promise.all(Array.from({length:8},()=>rpc(worker,'register_evidence',registration)));
+const [evidence]=registrations;
+assert.ok(evidence && registrations.every(value=>value===evidence));
+await assert.rejects(rpc(worker,'register_evidence',{...registration,p_filename:'different.webp'}));
+await assert.rejects(rpc(worker,'register_evidence',{...registration,p_shard:null}));
+await assert.rejects(rpc(outsider,'register_evidence',registration));
+await assert.rejects(rpc(null,'register_evidence',registration));
+const legacyFile={p_case:c,p_shard:shard,p_filename:'old-report.pdf'};
+const oldId=await rpc(worker,'register_evidence',legacyFile);
+const recovery={...legacyFile,p_operation:id(),p_recover_legacy:true};
+assert.equal(await rpc(worker,'register_evidence',recovery),oldId);
+assert.equal(await rpc(worker,'register_evidence',recovery),oldId);
+const ambiguous={...legacyFile,p_filename:'old-same.jpg'};
+await rpc(worker,'register_evidence',ambiguous);
+await rpc(worker,'register_evidence',ambiguous);
+await assert.rejects(rpc(worker,'register_evidence',{...ambiguous,p_operation:id(),p_recover_legacy:true}),/Cannot identify/);
+console.log('Evidence registration: 8 concurrent retries, payload binding, independent accounts and legacy receipts passed.');
 assert.equal(await rpc(worker,'evidence_receipt',{p_case:c,p_shard:shard,p_id:evidence}),false);
 await assert.rejects(rpc(outsider,'evidence_receipt',{p_case:c,p_shard:shard,p_id:evidence}));
 await assert.rejects(rpc(worker,'evidence_receipt',{p_case:c,p_shard:id(),p_id:evidence}));
@@ -173,6 +190,38 @@ assert.deepEqual(await rpc(manager,'payment_history',{p_case:c}),[]);
 for(const [name,args] of [['workspace_snapshot',{}],['record_bank_payment',{p_id:id(),p_shard:shard,p_amount:1}],['reserve_material',{i:id(),c,k:'rail'}],['learning_confirm_result',{f:forecast}]]){
  await assert.rejects(rpc(owner,name,args),/HTTP (400|404)/);
 }
+// Exercise Silver Island under real participant sessions.
+const dialog=await rpc(owner,'create_dialog',{p_workspace:w,p_users:[worker.user.id],p_case:c,p_shard:shard});
+const note={p_dialog:dialog,p_id:id(),p_body:'Work report ready'};
+await Promise.all([rpc(owner,'send_message',note),rpc(owner,'send_message',note)]);
+assert.deepEqual((await rpc(worker,'list_messages',{p_dialog:dialog})).map(m=>m.body),[note.p_body]);
+await rpc(worker,'mark_message_read',{p_id:note.p_id});
+assert.deepEqual(await rpc(outsider,'list_messages',{p_dialog:dialog}),[]);
+
+// Fully allocate a second isolated Case. Only one competing Shard can reserve the same budget.
+const installer=await signup('budget');
+const raceWorkspace=await rpc(installer,'create_workspace',{p_name:'Budget concurrency'});
+const case2=id(),budget2=1234;
+const sync=(command,payload)=>rpc(installer,'sync_operation',{p_workspace:raceWorkspace,p_operation:id(),p_command:command,p_payload:payload});
+await sync('case',{id:case2,budget:budget2});
+const proposals=Array.from({length:4},()=>id());
+const reservations2=await Promise.allSettled(proposals.map(s=>sync('shard',{id:s,caseId:case2,member:installer.user.id,value:budget2})));
+assert.equal(reservations2.filter(x=>x.status==='fulfilled').length,1);
+const chosen=proposals[reservations2.findIndex(x=>x.status==='fulfilled')];
+const report=await readFile(new URL('./fixtures/work-report.pdf',import.meta.url));
+const reportId=await rpc(installer,'register_evidence',{p_case:case2,p_shard:chosen,p_filename:'work-report.pdf'});
+await request('/storage/v1/object/nvtsk-evidence/'+reportId,installer,report,'POST','application/pdf');
+const download=await fetch(new URL('/storage/v1/object/authenticated/nvtsk-evidence/'+reportId,base),{headers:{apikey:key,Authorization:'Bearer '+installer.access_token}});
+assert.equal(download.status,200);
+assert.deepEqual(Buffer.from(await download.arrayBuffer()),report);
+await sync('advance',{id:chosen,action:'submit',evidence:[reportId]});
+await sync('advance',{id:chosen,action:'master_accept'});
+await sync('advance',{id:chosen,action:'client_accept',tag:'HEAD'});
+const complete=await rpc(installer,'workspace_snapshot',{p_workspace:raceWorkspace});
+assert.equal(complete.cases[0].allocated_cents,budget2);
+assert.deepEqual(complete.shards.map(s=>s.status),['accepted']);
+assert.deepEqual(complete.merit.map(m=>[m.tag,m.amount_cents]),[['HEAD',budget2]]);
+
 await request('/auth/v1/logout',worker);
 const again=await request('/auth/v1/token?grant_type=password',null,{email:worker.user.email,password});
 const snap=await rpc(again,'workspace_snapshot',{p_workspace:w});
@@ -183,7 +232,7 @@ console.log('Local Auth, workspaces, Grid, agreements, real Storage, acceptance,
 
 if(process.env.PILOT_FIXTURE){
   await writeFile(process.env.PILOT_FIXTURE,JSON.stringify({
-    owner:owner.user.email,worker:worker.user.email,workerId:worker.user.id,
+    owner:owner.user.email,manager:manager.user.email,managerId:manager.user.id,worker:worker.user.email,workerId:worker.user.id,
     outsider:outsider.user.email,otherWorkspace,password,workspace:w,caseId:c
   }),{mode:0o600,flag:'wx'});
 }

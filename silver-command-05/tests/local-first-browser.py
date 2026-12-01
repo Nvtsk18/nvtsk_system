@@ -39,6 +39,7 @@ with sync_playwright() as pw:
         page.locator('#nv94-name').fill('QA Montage')
         page.locator('#nv94-password').fill('Local-qa-password-19')
         page.locator('#nv90-auth-form [type=submit]').click()
+        page.wait_for_function("performance.getEntriesByType('navigation')[0]?.type==='reload'")
         expect(page.locator('#app [data-action=new-case]').first).to_be_visible()
         fits()
         if width in (390,1440):
