@@ -62,9 +62,9 @@ export function mediaEngine(client) {
     async upload(caseId, shardId, file, onRegistered, onRegistering, intent) {
       validateEvidenceFile(file);
       if (typeof file.name !== 'string' || !file.name.trim() || file.name.length > 255) throw Error('Укажите имя файла');
-      onRegistering?.();
+      await onRegistering?.(intent?.operation);
       const id = await register(caseId, shardId, intent?.filename ?? file.name, intent);
-      onRegistered?.(id);
+      await onRegistered?.(id);
       return intent ? retry(caseId,id,file,{shardId:shardId ?? null}) : put(id, file);
     },
     recover,

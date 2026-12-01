@@ -202,6 +202,9 @@ with sync_playwright() as pw:
     registration="**/rest/v1/rpc/register_evidence"
     recorded=[]
     replies=[]
+    held=[]
+    storage_writes=[]
+    page.on("request",lambda r: storage_writes.append(r.method) if "/storage/v1/object/" in r.url and r.method=="POST" else None)
     record_key=page.evaluate("parts=>JSON.stringify(['nvtsk.evidence.v1', ...parts])", [fixture["workerId"],fixture["workspace"],fixture["caseId"],shard_with_lost_reply])
     def read_intent():
         return page.evaluate("async key=>(await import('./evidence-intent.mjs')).pendingEvidence(key)",record_key)
@@ -213,18 +216,22 @@ with sync_playwright() as pw:
         assert committed.ok
         recorded.append(payload["p_operation"])
         replies.append(committed.json())
-        route.abort("failed")
+        held.append(route)
+        page.evaluate("window.registrationCommittedForTest = true")
     expected_disconnect["active"]=True
     ctx.route(registration,lose_ack)
     page.locator("#submit").click()
-    expect(page.locator("#submit")).to_be_enabled()
+    page.wait_for_function("window.registrationCommittedForTest === true")
     assert len(recorded)==1
+    # Change accounts while the server has committed and the original fetch is still pending.
+    logout()
+    login("outsider")
+    held[0].abort("failed")
     ctx.unroute(registration)
     expected_disconnect["active"]=False
     page.reload()
     expect(page.locator("#workspace")).to_be_visible()
-    logout()
-    login("outsider")
+    assert not storage_writes,"A previous account attempted to upload after sign-out"
     expect(page.locator("#spaces option")).to_have_count(1)
     expect(page.locator("#spaces")).to_have_value(fixture["otherWorkspace"])
     expect(page.locator("#caseid option")).to_have_count(0)

@@ -328,11 +328,23 @@ async function submitEvidence(){
   const session=(await c.session()).session;
   if(!current()||session?.user.id!==principal)return false;
   const scoped=api, legacy=localStorage.getItem(key);
+  const offlineMessage='Отправка сохранена. Повторите при подключении к интернету.';
+  // Some mobile browsers cannot read an already selected File while offline.
+  if(!navigator.onLine&&(legacy||await pendingEvidence(key)))throw Error(offlineMessage);
   if(file)validateEvidenceFile(file);
-  const intent=await prepareEvidence(key,file,legacy);
+  let intent;
+  try {
+    intent=await prepareEvidence(key,file,legacy);
+  } catch (error) {
+    if(error.name==='NotReadableError'){
+      if(await pendingEvidence(key))throw Error(offlineMessage+' Выберите исходный файл ещё раз.');
+      throw Error('Не удалось прочитать файл. Выберите его ещё раз.');
+    }
+    throw error;
+  }
   if(!intent)throw Error(legacy==='registration-pending'?'Выберите исходный файл для восстановления':'Выберите файл');
   if(!current())return false;
-  if(!navigator.onLine)throw Error('Отправка сохранена. Повторите при подключении к интернету.');
+  if(!navigator.onLine)throw Error(offlineMessage);
   el('uploadStatus').textContent='Проверяем фотоотчёт…';
   let id=intent.id;
   if(!id){
@@ -344,6 +356,7 @@ async function submitEvidence(){
         await discardRejectedIntent(key,intent.operation);
         if(intent.legacy)throw Error('Не удалось однозначно определить старую отправку. Выберите исходный файл.');
       }
+      if(!error.code || error.code==='NETWORK_ERROR')throw Error(offlineMessage,{cause:error});
       throw error;
     }
     await attachReceipt(key,intent.operation,id);
