@@ -46,3 +46,9 @@ await assert.rejects(fn(...args),e=>e===failure);
 failure=null;
 }
 console.log(cases.length+' RPC adapter contracts passed');
+
+for(const [read,name,arg] of [['logs','list_work_logs','w'],['teams','team_list','w'],['agreements','list_agreements','w'],['resources','resource_snapshot','w'],['company','company_dna','w'],['assignment','case_team','c'],['learning','learning_history','w']]){
+ assert.equal(await api.read[read]('selected'),response);
+ assert.deepEqual(call,{name,args:{[arg]:'selected'}});
+}
+console.log('7 RC13 read adapter contracts passed');

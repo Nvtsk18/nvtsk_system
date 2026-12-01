@@ -1,11 +1,50 @@
-# Silver Command 120 RC1 · 30 November 2026
+# NVTSK SYSTEM · Silver Command 120 / RC13 · 1 декабря 2026
 
-Production Pages currently serves v119. The release candidate and its authenticated browser tests are in PR #11. Production Supabase has the first 22 migrations. The candidate has 29. No production data was used for the pilot tests.
+**Допуск к пилоту трёх бригад — NOT READY.** В обычном сценарии регистрация по email, назначение бригады, сдача работы с фото, обе приёмки, Merit, подтверждение платежа и Learning прошли через изолированный Supabase. Один сетевой сбой до получения первого ID фотографии пока требует доработки сервера.
 
-- Membership-scoped workspace discovery returns only id and name for the current user. Four real local Auth users and the transaction scenario passed on 8340e603 (including the second, isolated workspace). Its signed-in mobile test then identified a clipped close button on narrow map cards. This revision bounds the card within the map and makes long descriptions scrollable.
-- The current Local First browser suite covers registration, persistent login, Case, Shard, stock, six destinations and offline reload at 320, 375, 390, 430 and 1440 px. It tests loss of the HTTP origin on both engines. The old v66-specific suite remains available in browser_qa.py. Chromium passed locally using the stopped origin.
-- Screen evidence (390 px) is in release-evidence/. The dashboard and regional maps were compared with the supplied Mobile, Desktop and Map references. Test maps are labelled. Signed-in CI screenshots are saved as mobile-pilot.
-- Both Chromium and WebKit passed the five-width Local First suite on 752ff607. Cloud verification identified a background refresh clearing the upload success message. This revision derives the message from the current server-side Shard, skips manager-only background reads for members, and tests workspace Grid publications and their isolation.
-- Release gate: check this commit's NVTSK QA Lab, Adaptive integration and both browser jobs. Confirm the final cloud test reaches account switch and interrupted photo upload. Google provider was disabled in production; email is the tested path.
-- Rollout order: apply migrations 23–29 in filename order after test approval; migration 24 requires updated clients to record payments using a bank reference. Coordinate the payment cutover. Merge the validated SHA, deploy Pages, verify browser registration and the app version. Do not send production payments as a smoke test.
-- Rollback: restore the previous Pages commit and verify from a clean browser and one with a service worker. Keep ledger, payment and evidence data. Cloud payment entry in a rolled-back old client must remain paused until a client using record_bank_payment is restored. Reverting Pages alone does not restore the previous payment RPC grant.
+**Контрольная точка.** Отдельная локальная ветка `rc13-mobile-integration`, база `grid-mobile-adaptive` на `b6d75f0f2f587a4e10d5459ae1d3aefae8fd6f0d`. Изменения переданы бинарным Git-патчем. Исходный NVTSK-Work-RC13.zip имеет SHA-256 `4d340fa9b58e5f3bdeb372eac6d98561194efbf65f2756f4bf951e100e5d1a34`. Исходный GitHub, GitHub Pages и production Supabase в этой сессии не изменялись.
+
+| Приоритет | Что проверено | Результат / критерий допуска |
+|---|---|---|
+| P0 · Сессия, права, очередь | Реальные Auth-аккаунты, разные Workspace, три роли, отзыв роли в открытом профиле, повторный вход. Транспорт привязан к пользователю, очередь и ответы ограничены текущим пространством и ролью. | Пройдено. Просроченный контекст очищается. Авторизованные запросы исключены из кеша service worker. |
+| P0 · Выполнение и деньги | Евроценты, общий бюджет Case, распределение Shard, назначение, фото/PDF в приватном Storage, приёмка MASTER и заказчиком. Проверены конкурирующие резервы, повторная приёмка, платёж с повторным банковским референсом. | Пройдено. В проверенном полностью распределённом Case приняты все Shard, сумма Merit равна бюджету. Это критерий по данным Shard и журнала. |
+| P0 · Восстановление фото | Если ID получен, повтор после прерванной передачи использует ту же запись. Если сервер зарегистрировал файл, но первый ответ потерян, интерфейс блокирует повторную регистрацию. У действующего RPC нет ключа повтора, а список показывает только загруженные объекты. | Открыто. Требуется разрешение на изменение SQL в разработке. Критерий — после потери первого ответа тот же файл и операция получают прежний ID, загрузка завершается, повторная запись отсутствует. Затем повторить обе браузерные проверки с чистой базой. |
+| P1 · Мобильный Silver DNA | Официальная монограмма, компактная навигация, центральный плюс, Silver Island, профиль участника/бригады/компании, Grid и его рабочая лента. Переключение Bodensee и Osnabrück меняет карту и четыре обозначенных демонстрационных объекта. | Проверены 320, 375, 390, 430 и 1440 px, открытие и закрытие карточек и ширина рабочих разделов. Использованы файлы NVTSK-Silver-DNA-Mobile.png, NVTSK-Silver-DNA-Desktop.png и NVTSK-Map-Mobile.png. Снимки в архиве показывают фактический интерфейс. |
+| P2 · Adaptive и DNA | События и чтение подключены к существующему Unified API. Для текущих Case/Shard показатели берутся из серверного снимка, подтверждённых часов, ресурсов и журнала. | При недостаточных данных модель сохраняет предварительный статус. Фактическая прибыль или точность прогноза не выводятся из предположений. |
+
+## Фактически выполненные проверки
+
+- Извлечённый RC13 — 182/182. Тот же набор после подстановки интегрированных модулей — 182/182. Полный Node-набор репозитория — 13/13 по счётчику раннера.
+- Все 29 SQL-миграций репозитория развёрнуты в пустой тестовой базе. Запущены PostgreSQL, Supabase Auth, PostgREST, Storage и Realtime. Реальные фото и PDF, чтение приватных байтов, приглашения и назначение, права владельца/менеджера/участника, параллельные изменения, платежи, минуты, Team/Company и Learning проверены через API.
+- Chromium и WebKit прошли онлайн-сценарий в cloud.html и Local First с потерей HTTP-сервера и повторным открытием. На обоих движках проверены пять ширин. На штатном пути проверены ошибки JavaScript, консоли, API и приватные данные в кеше. Прерывания соединения внесены только в отмеченных сценариях.
+- Проверены существующие файлы workflows adaptive-tests.yml и nvtsk-qa.yml. Последний дополнен прогоном двух браузеров с разными тестовыми аккаунтами. Для локального патча отдельного прогона на GitHub Actions нет.
+- Google OAuth в этой сессии не проверялся. WebKit проверен на Linux. Физический iPhone и финальное согласование визуального соответствия владельцем в результаты не входят.
+
+## Доступ и воспроизведение
+
+[Закрытая тестовая версия с регистрацией](https://nvtsk-rc13-test.nvtsk.chatgpt.site/#register) открывается через аккаунт владельца ChatGPT и хранит записи на его устройстве. SHA исходников этой сборки предпросмотра — `793012794bbd324a0ac4df44b9c47868b24de530`. Для проверки между устройствами понадобится отдельный сетевой Supabase для staging. Рабочий многопользовательский сценарий проверен на изолированном локальном сервере. Файлы и переменные окружения с тестовыми сессиями в архив не включены.
+
+Применить в чистой копии репозитория. Подставить полный путь к файлу патча.
+
+```sh
+git switch -c rc13-mobile-integration b6d75f0f2f587a4e10d5459ae1d3aefae8fd6f0d
+git apply --check /path/to/NVTSK-RC13.patch
+git apply /path/to/NVTSK-RC13.patch
+node --test silver-command-05/*.test.cjs silver-command-05/tests/*.test.mjs
+```
+
+Из каталога candidate извлечённого RC13 команда `node --test *.test.mjs` запускает 182 проверки. Чтобы повторить интеграционный прогон, скопировать этот каталог во временный, поверх скопировать одноимённые модули .mjs из silver-command-05 и выполнить там ту же команду.
+
+В отдельной локальной копии с Supabase CLI и Docker выполнить следующие команды. local_app.py подставляет публичный ключ только выбранного локального окружения. Регистрация серверной версии открывается по адресу http://127.0.0.1:8080/cloud.html.
+
+```sh
+test -f supabase/config.toml || supabase init
+supabase start
+python3 silver-command-05/tests/local_app.py
+```
+
+Полные команды для изолированного API-теста и браузеров находятся в .github/workflows/nvtsk-qa.yml, для Local First — в silver-command-05/tests/local-first-browser.py. Результаты и отпечатки патча в TEST-RESULTS.txt.
+
+## Откат
+
+В чистой копии с применённым патчем выполнить `git apply -R --check /path/to/NVTSK-RC13.patch`, затем `git apply -R /path/to/NVTSK-RC13.patch`. Продакшен-публикации в рамках RC13 не было. При будущем разрешённом релизе согласовать клиент платежей и порядок миграций. При возврате старого клиента восстановить предыдущую сборку Pages, сохранить Ledger, платежи и Evidence и приостановить ввод новых платежей до восстановления совместимого банковского RPC. После возврата проверить старый и чистый кеш браузера.

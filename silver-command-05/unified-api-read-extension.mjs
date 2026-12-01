@@ -1,0 +1,2 @@
+// Add this group inside unifiedAPI's existing frozen return object: read: readMethods(rpc)
+export function readMethods(rpc){return Object.freeze({logs:w=>rpc('list_work_logs',{w}),teams:w=>rpc('team_list',{w}),agreements:w=>rpc('list_agreements',{w}),resources:w=>rpc('resource_snapshot',{w}),company:w=>rpc('company_dna',{w}),assignment:c=>rpc('case_team',{c}),learning:w=>rpc('learning_history',{w})});}
