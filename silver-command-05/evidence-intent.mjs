@@ -44,6 +44,7 @@ export const pendingEvidence = key => record(key);
 export async function prepareEvidence(key, file, legacy) {
   if (legacy && legacy !== 'registration-pending') return {id:legacy};
   if (!file) return pendingEvidence(key);
+  if (typeof file.name !== 'string' || !file.name.trim() || file.name.length > 255) throw Error('Укажите имя файла');
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
   const digest = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
   // Two devices submitting the same bytes for the same installer and Shard use one operation.
@@ -66,4 +67,7 @@ export function attachReceipt(key, operation, id) {
 }
 export function finishEvidence(key, id) {
   return record(key, saved => saved?.id === id ? undefined : saved);
+}
+export function discardRejectedIntent(key, operation) {
+  return record(key, saved => saved?.operation === operation && !saved.id ? undefined : saved);
 }

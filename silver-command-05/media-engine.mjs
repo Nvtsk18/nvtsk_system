@@ -42,31 +42,33 @@ export function mediaEngine(client) {
     }
     return unwrap(client.rpc('register_evidence', args));
   }
+  async function retry(caseId, id, file, context) {
+    if (file) validateEvidenceFile(file);
+    const state = await recover(caseId, id, context);
+    if (state.status === 'uploaded') return id;
+    if (!file) throw Error('Выберите исходный файл для повторной загрузки');
+    if (context?.shardId === undefined) throw Error('Укажите Case и Shard исходного файла');
+    try {
+      return await put(id, file);
+    } catch (error) {
+      // Another tab, or a request whose reply was lost, may have uploaded the bytes.
+      const confirmed = await recover(caseId, id, context);
+      if (confirmed.status === 'uploaded') return id;
+      throw error;
+    }
+  }
   return {
     register,
-    async upload(caseId, shardId, file, onRegistered, onRegistering) {
+    async upload(caseId, shardId, file, onRegistered, onRegistering, intent) {
       validateEvidenceFile(file);
       if (typeof file.name !== 'string' || !file.name.trim() || file.name.length > 255) throw Error('Укажите имя файла');
       onRegistering?.();
-      const id = await register(caseId, shardId, file.name);
+      const id = await register(caseId, shardId, intent?.filename ?? file.name, intent);
       onRegistered?.(id);
-      return put(id, file);
+      return intent ? retry(caseId,id,file,{shardId:shardId ?? null}) : put(id, file);
     },
     recover,
-    async retry(caseId, id, file, context) {
-      validateEvidenceFile(file);
-      const state = await recover(caseId, id, context);
-      if (state.status === 'uploaded') return id;
-      if (context?.shardId === undefined) throw Error('Укажите Case и Shard исходного файла');
-      try {
-        return await put(id, file);
-      } catch (error) {
-        // Another tab, or a request whose reply was lost, may have uploaded the bytes.
-        const confirmed = await recover(caseId, id, context);
-        if (confirmed.status === 'uploaded') return id;
-        throw error;
-      }
-    },
+    retry,
     list, download: id => unwrap(bucket.download(id))
   };
 }

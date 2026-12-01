@@ -26,7 +26,7 @@ jobs:
       - run: node silver-command-05/tests/rpc-contract.test.mjs
       - run: node --test silver-command-05/tests/mobile-context.test.mjs
   database:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
@@ -73,7 +73,7 @@ jobs:
           fixture_dir="$(mktemp -d)"
           trap 'rm -f "$config" "$fixture_dir"/session-*.json; rmdir "$fixture_dir"' EXIT
           python -m pip install --quiet playwright==1.55.0
-          python -m playwright install --with-deps webkit
+          python -m playwright install --with-deps chromium webkit
           for engine in chromium webkit; do
             export ENGINE="$engine" PILOT_FIXTURE="$fixture_dir/session-$engine.json"
             node silver-command-05/tests/local-pilot.mjs
