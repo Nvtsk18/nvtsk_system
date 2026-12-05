@@ -263,3 +263,13 @@
 @media(prefers-reduced-motion:no-preference) {
   .map-locations a,.region-pin b {transition:background-color .14s,color .14s,border-color .14s}
 }
+
+.region-pin .ui-icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7}
+.close-site{display:none}
+.embedded-atlas .region-brand,.embedded-atlas .region-atlas>.module-head{display:none}
+.embedded-atlas .region-public{padding:0}
+.embedded-atlas .region-body{position:relative;display:block}
+.embedded-atlas .region-map>img{min-height:255px;object-fit:fill}
+.embedded-atlas .region-details{display:none}
+.embedded-atlas .site-open .region-details{display:flex;max-height:calc(100% - 12px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;justify-content:flex-start;position:absolute;inset:auto 6px 6px;z-index:3;border:1px solid #62717b;border-radius:12px;background:#161c20f7;box-shadow:0 4px 14px #080c10aa;padding:10px 14px}
+.embedded-atlas .site-open .close-site{display:block;align-self:flex-end;min-width:44px;min-height:44px;font-size:20px}

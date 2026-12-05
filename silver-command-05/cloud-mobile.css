@@ -1,0 +1,31 @@
+:root{color-scheme:dark;--surface:#171d21;--line:#394249;--ink:#e8edf0;--muted:#a3afb8;--accent:#8fc4e8}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1114;color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+body>header,body>main{width:min(100%,850px);margin:auto;padding:16px clamp(12px,4vw,30px)}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+header img{width:42px;height:40px;object-fit:contain}header b{font-size:17px;letter-spacing:.06em}a{color:var(--accent)}
+header a{margin-left:auto}main{padding-bottom:100px!important}
+[hidden]{display:none!important}
+#auth{max-width:440px;margin:7vh auto;padding:24px;background:linear-gradient(140deg,#252e35,var(--surface) 65%);border-top:2px solid #929ea8}
+h1,h2,h3{line-height:1.2;margin:.35em 0 .65em}h1{font-size:27px}h2{font-size:21px}h3{font-size:17px;margin-top:1.5em}
+section{border:1px solid var(--line);border-radius:16px;background:var(--surface);margin:12px 0;padding:16px;min-width:0}
+input,button,select,textarea{width:100%;font:inherit;border-radius:10px;min-height:44px;padding:9px 12px;margin:5px 0;max-width:100%}
+input,select,textarea{background:#0e1317;color:var(--ink);border:1px solid #505c64}input[type=checkbox]{width:auto;min-height:0}textarea{resize:vertical}
+button{border:1px solid #62707b;background:#252e35;color:var(--ink);cursor:pointer}button:disabled{opacity:.45;cursor:default}
+#signup,#case,#submit,#sendmessage,button[aria-pressed=true]{background:linear-gradient(145deg,#edf1f4,#a7b4bf);color:#13191d;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,820px);display:flex;gap:3px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:#13191df5;border-top:1px solid var(--line);z-index:4}
+nav button{background:transparent;border:0;flex:1;min-width:0;font-size:clamp(11px,3vw,15px);padding:6px 2px;margin:0}
+#status,#queueStatus,#uploadStatus,label{font-size:14px;color:var(--muted)}#status:empty{display:none}
+pre,.metrics{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}iframe{width:100%;height:clamp(365px,57vh,540px);border:1px solid var(--line);border-radius:12px}dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:12px 0}dt{color:var(--muted)}dd{margin:0;font-variant-numeric:tabular-nums}
+.toggle{display:flex;gap:8px}.field{display:block;margin-top:8px}#workspace>select{width:100%}
+
+.metrics dl{white-space:normal} dd{overflow-wrap:anywhere;text-align:right} .metrics:empty{display:none}
+
+/* Finance DNA: compact silver surfaces and readable payment states */
+.finance-dna{min-width:0;background:linear-gradient(145deg,#252a31,#12161c);border:1px solid #66717e;border-radius:20px;padding:16px;color:#e8edf4}.finance-caption{color:#aeb8c5;font-size:.8rem}.finance-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.finance-payment{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;border:1px solid #454e5a;border-radius:14px;padding:12px;background:#1b2028;margin-block:8px}.finance-payment strong{font-size:1.15rem;font-variant-numeric:tabular-nums}.finance-payment small,.finance-payment button{grid-column:1/-1;overflow-wrap:anywhere;min-width:0}.finance-confirmed,.finance-pending{font-size:.75rem;text-align:right;overflow-wrap:anywhere}.finance-confirmed{color:#a8d9bd}.finance-pending{color:#e6c58b}.finance-dna input{max-width:100%;box-sizing:border-box}.finance-dna [hidden]{display:none!important}@media(max-width:350px){.finance-metrics{grid-template-columns:1fr}}
+
+/* Shared Silver DNA passport language */
+.dna-metric-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;margin:10px 0}.dna-metric{min-width:0;padding:12px;border:1px solid #495460;border-radius:14px;background:linear-gradient(145deg,#292f37,#191e25);box-shadow:inset 0 1px 0 #ffffff0c}.dna-metric dt{font-size:.72rem;color:#aeb9c7;overflow-wrap:anywhere}.dna-metric dd{margin:6px 0 0;font-size:1rem;font-weight:650;color:#e8edf4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.dna-merit-bar{display:flex;overflow:hidden;border-radius:99px;height:9px;background:#313842;margin:12px 0}.dna-hand{background:#77828f}.dna-head{background:#a9b5c3}.dna-master{background:#e3e9f1}.dna-passport{border:1px solid #596572;border-radius:18px;padding:12px;margin-block:12px;background:linear-gradient(145deg,#252b33,#15191f);min-width:0}.dna-passport h3{margin:0 0 8px;font-size:1rem;color:#dce4ed}.dna-passport p{overflow-wrap:anywhere;color:#c4ceda}@media(max-width:350px){.dna-metric-grid{grid-template-columns:1fr!important}}
+
+.dna-center{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:16px}.dna-center-card{min-width:0;border:1px solid #56616e;border-radius:16px;padding:12px;background:linear-gradient(145deg,#2b323b,#171c23);color:#e4eaf2}.dna-center-card summary{cursor:pointer;min-height:44px;font-weight:650;overflow-wrap:anywhere}.dna-center-card[open]{grid-column:1/-1}.dna-center-card p{color:#b8c3d0;font-size:.85rem}.dna-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dna-links button{flex:1;min-width:0;overflow-wrap:anywhere}.dna-passport,#financeDNA{scroll-margin-top:20px}@media(max-width:350px){.dna-center{grid-template-columns:1fr}}

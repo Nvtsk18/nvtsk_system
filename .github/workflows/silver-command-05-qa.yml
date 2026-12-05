@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - run: node silver-command-05/model.test.cjs
       - run: python -m pip install playwright==1.55.0
-      - run: python silver-command-05/browser_qa.py
+      - run: python silver-command-05/tests/local-first-browser.py
         env:
           ENGINE: ${{ matrix.engine }}
           QA_IMAGES: /tmp/nvtsk-visual

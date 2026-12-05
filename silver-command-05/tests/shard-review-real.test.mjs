@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const base=new URL(process.env.API_URL);assert(['localhost','127.0.0.1','[::1]'].includes(base.hostname));
+const key=process.env.ANON_KEY;assert(key);
+const id=()=>crypto.randomUUID();
+async function req(path,s,p,type){const r=await fetch(new URL(path,base),{method:'POST',redirect:'error',headers:{apikey:key,Authorization:'Bearer '+(s?.access_token||key),'Content-Type':type||'application/json'},body:type?p:JSON.stringify(p)});const t=await r.text();if(!r.ok)throw Error(r.status+' '+t);return t?JSON.parse(t):null;}
+const rpc=(s,n,p={})=>req('/rest/v1/rpc/'+n,s,p);
+const signup=()=>req('/auth/v1/signup',null,{email:id()+'@example.test',password:'QA-'+id()});
+const [owner,worker,manager,outsider]=await Promise.all([signup(),signup(),signup(),signup()]);
+const w=await rpc(owner,'create_workspace',{p_name:'Review QA'}),c=id(),shard=id();
+for(const [s,role] of [[worker,'member'],[manager,'manager']]){
+ const invite=await rpc(owner,'invite_member',{p_workspace:w,p_email:s.user.email,p_role:role});await rpc(s,'accept_invite',{p_invite:invite});
+}
+await rpc(owner,'tx_create_case',{p_workspace:w,p_id:c,p_budget:10000});
+await rpc(owner,'tx_create_shard',{p_case:c,p_id:shard,p_member:worker.user.id,p_value:5000});
+const photo=await readFile(new URL('../art/roof.webp',import.meta.url));
+async function upload(name){const f=await rpc(worker,'register_evidence',{p_case:c,p_shard:shard,p_filename:name});await req('/storage/v1/object/nvtsk-evidence/'+f,worker,photo,'image/webp');return f;}
+const first=await upload('before.webp');
+await rpc(worker,'tx_advance_shard',{p_id:shard,p_action:'submit',p_evidence:[first]});
+const action=(s,revision,status,kind,extra={})=>rpc(s,'shard_review_action',{p_workspace:w,p_operation:id(),p_id:shard,p_revision:revision,p_expected_status:status,p_action:kind,...extra});
+const original={p_workspace:w,p_operation:id(),p_id:shard,p_revision:0,p_expected_status:'submitted',p_action:'return',p_reason:'Исправить крепление'};
+await assert.rejects(rpc(null,'shard_review_action',original));
+await assert.rejects(rpc(outsider,'shard_review_action',original));
+await assert.rejects(rpc(worker,'shard_review_action',original));
+await assert.rejects(action(owner,0,'submitted','return',{p_reason:' '}));
+const returned=await Promise.all([rpc(manager,'shard_review_action',original),rpc(manager,'shard_review_action',original)]);
+assert.deepEqual(returned,[{id:shard,status:'reserved',revision:1},{id:shard,status:'reserved',revision:1}]);
+await assert.rejects(rpc(manager,'shard_review_action',{...original,p_reason:'Different'}));
+let snap=await rpc(worker,'workspace_snapshot',{p_workspace:w});
+assert.equal(snap.shards.find(x=>x.id===shard).review_note,'Исправить крепление');assert.equal(snap.merit.length,0);
+assert((await rpc(worker,'list_evidence',{p_case:c})).some(x=>x.id===first));
+await assert.rejects(action(worker,1,'reserved','submit',{p_evidence:[first]}));
+await assert.rejects(rpc(worker,'tx_advance_shard',{p_id:shard,p_action:'submit',p_evidence:[first]}));
+const second=await upload('after.webp');
+await action(worker,1,'reserved','submit',{p_evidence:[second]});
+await assert.rejects(rpc(owner,'tx_advance_shard',{p_id:shard,p_action:'master_accept'}));
+await assert.rejects(action(owner,0,'submitted','master_accept'));
+await action(manager,1,'submitted','master_accept');
+await assert.rejects(action(manager,1,'master_accepted','return',{p_reason:'No permission'}));
+await action(owner,1,'master_accepted','return',{p_reason:'Исправить фото'});
+const third=await upload('final.webp');
+await action(worker,2,'reserved','submit',{p_evidence:[third]});
+await action(manager,2,'submitted','master_accept');
+await assert.rejects(action(owner,1,'master_accepted','client_accept',{p_tag:'HEAD'}));
+const accept={p_workspace:w,p_operation:id(),p_id:shard,p_revision:2,p_expected_status:'master_accepted',p_action:'client_accept',p_tag:'HEAD'};
+const receipts=await Promise.all([rpc(owner,'shard_review_action',accept),rpc(owner,'shard_review_action',accept)]);
+assert.deepEqual(receipts,[{id:shard,status:'accepted',revision:2},{id:shard,status:'accepted',revision:2}]);
+snap=await rpc(owner,'workspace_snapshot',{p_workspace:w});
+assert.equal(snap.merit.filter(x=>x.shard_id===shard).length,1);assert.equal(Number(snap.merit.find(x=>x.shard_id===shard).amount_cents),5000);assert.equal(Number(snap.cases.find(x=>x.id===c).allocated_cents),5000);
+await assert.rejects(action(owner,2,'accepted','return',{p_reason:'No'}));
+console.log('Shard review: permissions, repeat return, new evidence, stale commands and exactly-once Merit passed');

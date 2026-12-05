@@ -65,7 +65,7 @@ document.addEventListener("click",e=>{if(e.target.closest("[data-google-retry]")
 
 document.addEventListener("submit",e=>{if(e.target.id!=="nv95-google-onboarding")return;e.preventDefault();const form=e.target,btn=form.querySelector('button[type="submit"]');btn.disabled=true;try{const i=googlePending,p=Object.fromEntries(new FormData(form));if(!i||i.exp<=Date.now()/1000)throw Error("Сессия Google истекла. Повторите вход.");const a=createPersonalAccount({email:i.email,nickname:p.nickname,provider:"google",googleSub:i.sub});googlePending=null;enterAccount(a)}catch(err){googleError(err.message);btn.disabled=false}});
 function gridFilmLink(){return '<a class="grid-film" href="grid-demo.html">'+icon("open")+'Демо Grid со звуком · 1:28</a>'}
-function loginScreen(register=false){const invitation=location.hash==="#start";if(invitation)register=true;companyStarter=null;document.body.classList.remove("nv108-more");stopGoogleResize();document.body.classList.add("nv90-auth");$("#nav").hidden=true;$(".top").hidden=true;$("#app").innerHTML='<div class="nv94-scenery" aria-hidden="true"><i></i><i></i><i></i><i></i></div><section class="nv90-login nv94-login"><div class="nv94-brand"><img class="nv92-auth-logo" src="art/nvtsk-approved.webp" alt="NVTSK SYSTEM" width="160" height="144"><h1>NVTSK SYSTEM</h1><div class="nv94-divider" aria-hidden="true"></div><h2>'+(invitation?"Открыть свою компанию":register?"Создать аккаунт":"Войти в систему")+'</h2></div><div class="nv94-glass">'+(invitation?starterPicker():"")+'<form '+(invitation?"hidden ":"")+'id="nv90-auth-form" data-register="'+register+'"><div class="nv97-auth-fields" id="nv97-credentials"><label for="nv94-email">Email</label><div class="nv94-field">'+authIcon("email")+'<input id="nv94-email" name="email" type="email" autocomplete="email" required></div><label for="nv94-password">Пароль</label><div class="nv94-field nv94-password">'+authIcon("lock")+'<input id="nv94-password" name="password" type="password" minlength="8" autocomplete="'+(register?"new-password":"current-password")+'" required><button type="button" class="nv94-eye" data-auth-password aria-label="Показать пароль" aria-pressed="false">'+authIcon("eye")+'</button></div></div>'+(register?'<div class="nv97-auth-fields" id="nv97-profile"><label for="nv94-name">Никнейм</label><div class="nv94-field"><span class="nv94-name-icon">'+authIcon("user")+'</span><input id="nv94-name" name="nickname" maxlength="100" autocomplete="nickname" placeholder="Имя в рабочем пространстве" required></div></div>':'')+'<button class="nv94-submit" type="submit">'+(register?"Создать аккаунт":"Войти")+'</button><p id="nv90-auth-error" role="alert"></p></form><div id="nv97-alternatives" '+(invitation?"hidden":"")+'><div class="nv95-or"><span>или</span></div><div id="nv95-google-button" aria-label="Вход через Google"><span class="nv100-google-loading">Загрузка Google…</span></div><p id="nv95-google-status" role="status"></p><button id="nv100-google-retry" type="button" class="nv100-google-retry" data-google-retry hidden>Повторить подключение Google</button><button class="nv94-switch" type="button" data-auth-toggle="'+(!register)+'">'+(register?'Уже есть аккаунт? <strong>Войти</strong>':'<strong>Создать аккаунт</strong>')+'</button></div></div>'+gridFilmLink()+'<small class="nv94-local">LOCAL FIRST <span>·</span> Данные хранятся на этом устройстве.<br>Вход по email без подтверждения почты.</small>'+(invitation?'<a href="#register" class="starter-return">Создать профиль без приглашения</a>':register?'<a href="#start" class="starter-return">У меня есть приглашение в компанию</a>':'')+'</section>';if(!invitation)mountGoogle()}
+function loginScreen(register=false){const invitation=location.hash==="#start";if(invitation)register=true;companyStarter=null;document.body.classList.remove("nv108-more");stopGoogleResize();document.body.classList.add("nv90-auth");$("#nav").hidden=true;$(".top").hidden=true;$("#app").innerHTML='<div class="nv94-scenery" aria-hidden="true"><i></i><i></i><i></i><i></i></div><section class="nv90-login nv94-login"><div class="nv94-brand"><img class="nv92-auth-logo" src="art/nvtsk-approved.webp" alt="NVTSK SYSTEM" width="160" height="144"><h1>NVTSK SYSTEM</h1><div class="nv94-divider" aria-hidden="true"></div><h2>'+(invitation?"Открыть свою компанию":register?"Создать аккаунт":"Войти в систему")+'</h2></div><div class="nv94-glass">'+(invitation?starterPicker():"")+'<form '+(invitation?"hidden ":"")+'id="nv90-auth-form" data-register="'+register+'"><div class="nv97-auth-fields" id="nv97-credentials"><label for="nv94-email">Email</label><div class="nv94-field">'+authIcon("email")+'<input id="nv94-email" name="email" type="email" autocomplete="email" required></div><label for="nv94-password">Пароль</label><div class="nv94-field nv94-password">'+authIcon("lock")+'<input id="nv94-password" name="password" type="password" minlength="8" autocomplete="'+(register?"new-password":"current-password")+'" required><button type="button" class="nv94-eye" data-auth-password aria-label="Показать пароль" aria-pressed="false">'+authIcon("eye")+'</button></div></div>'+(register?'<div class="nv97-auth-fields" id="nv97-profile"><label for="nv94-name">Никнейм</label><div class="nv94-field"><span class="nv94-name-icon">'+authIcon("user")+'</span><input id="nv94-name" name="nickname" maxlength="100" autocomplete="nickname" placeholder="Имя в рабочем пространстве" required></div></div>':'')+'<button class="nv94-submit" type="submit">'+(register?"Создать аккаунт":"Войти")+'</button><p id="nv90-auth-error" role="alert"></p></form><div id="nv97-alternatives" '+(invitation?"hidden":"")+'><div class="nv95-or"><span>или</span></div><div id="nv95-google-button" aria-label="Вход через Google"><span class="nv100-google-loading">Загрузка Google…</span></div><p id="nv95-google-status" role="status"></p><button id="nv100-google-retry" type="button" class="nv100-google-retry" data-google-retry hidden>Повторить подключение Google</button><button class="nv94-switch" type="button" data-auth-toggle="'+(!register)+'">'+(register?'Уже есть аккаунт? <strong>Войти</strong>':'<strong>Создать аккаунт</strong>')+'</button></div></div>'+gridFilmLink()+'<small class="nv94-local">LOCAL FIRST <span>·</span> Данные хранятся на этом устройстве.<br>Вход по email без подтверждения почты.</small>'+(invitation?'<a href="#register" class="starter-return">Создать профиль без приглашения</a>':register?'<a href="#start" class="starter-return">У меня есть приглашение в компанию</a>':'')+'</section>';if(!invitation)mountGoogle();const portal=document.createElement("a");portal.href="cloud.html";portal.textContent="Рабочий аккаунт бригады";portal.className="nv95-confirmed";document.querySelector(".nv94-glass")?.append(portal);}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-auth-password]");if(!t)return;const p=$("#nv94-password");if(!p)return;const show=p.type==="password";p.type=show?"text":"password";t.setAttribute("aria-label",show?"Скрыть пароль":"Показать пароль");t.setAttribute("aria-pressed",String(show));t.innerHTML=authIcon(show?"eyeOff":"eye")});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-auth-toggle]");if(t){const register=t.dataset.authToggle==="true";if(["#register","#login"].includes(location.hash))location.hash=register?"register":"login";else loginScreen(register)}if(e.target.closest("[data-auth-logout]")){try{forgetAccount();location.reload()}catch(error){alert("Не удалось завершить сеанс: "+error.message)}}});
 
@@ -126,6 +126,8 @@ function projectCover(project, caption = false) {
 const row=c=>'<button class="case" data-route="case/'+esc(c.id)+'"><span class="thumb">'+projectCover(c)+'</span><span class="casebody"><strong>'+esc(c.title)+'</strong><small>⌖ '+esc(c.city)+'</small><span class="progress"><i style="width:'+pct(c.id)+'%"></i></span></span><span class="casemeta"><b>'+pct(c.id)+'%</b><small>'+money(c.price)+' €</small></span></button>';
 const shard=s=>'<button class="shard" data-route="case/'+esc(s.caseId)+'"><span class="ring" style="--p:'+(s.status==="accepted"?100:0)+'%"><b>'+(s.status==="accepted"?"100%":"0%")+'</b></span><span><strong>'+esc(s.title)+'</strong><small>'+esc(s.kind)+' · '+esc(statusName[s.status])+'</small></span><b>›</b></button>';
 const iconPaths={
+ pv:"M2 12l10-8 10 8 M5 11v9h14v-9 M7 12h10l-1 5H6z M11 12l-1 5 M7 14h10",
+ electric:"M13 2L5 14h6l-1 8 9-13h-7z",
  grid:"M3 5h6v6H3z M15 13h6v6h-6z M9 8h4l3 5 M6 11v5h9 M15 5h4v4",
  open:"M5 19 19 5M7 5h12v12",
  camera:"M3 7h4l2-3h6l2 3h4v13H3z M15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0",
@@ -172,7 +174,7 @@ function trainingMap(region, selected, inline = false) {
   const title = s => esc(stored(s.id)?.title || s.title);
   const pins = region.sites.map((s,i) => {
     const {x,y} = NVTrainingMaps.position(region,s);
-    return '<button type="button" class="region-pin" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%" data-map-site="'+s.id+'" aria-label="'+title(s)+' · '+s.place+'" aria-pressed="'+(s.id===site.id)+'"><b>'+(i+1)+'</b><span>'+esc(s.label || s.place)+'</span></button>';
+    return '<button type="button" class="region-pin" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%" data-map-site="'+s.id+'" aria-label="'+title(s)+' · '+s.place+'" aria-pressed="'+(s.id===site.id)+'"><b>'+icon(region.route==='map-bodensee'?'pv':'electric')+'</b><span>'+esc(s.label || s.place)+'</span></button>';
   }).join("");
   const options = region.sites.map((s,i) =>
     '<option value="'+s.id+'"'+(s.id===site.id?" selected":"")+'>'+(i+1)+' · '+title(s)+'</option>').join("");
@@ -185,7 +187,7 @@ function trainingMap(region, selected, inline = false) {
     '<header class="module-head"><h2>Карта объектов</h2><span class="meta">ALPHA LAB</span></header>'+locationSwitch(region)+
     '<div class="region-body"><div class="region-map"><img src="'+region.image+'" width="1260" height="1003" alt="'+region.alt+'">'+pins+
     '<span class="region-north" aria-label="Север">↑ N</span><a class="region-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>'+
-    '<div class="region-details"><label><span>Объект <small>'+region.sites.length+' на карте</small></span><select data-map-select>'+options+'</select></label>'+
+    '<div class="region-details"><button class="close-site" type="button" data-close-site aria-label="Свернуть карточку объекта">×</button><label><span>Объект <small>'+region.sites.length+' на карте</small></span><select data-map-select>'+options+'</select></label>'+
     '<p class="region-place">'+locality+'</p><p>'+esc(site.scope)+'</p>'+action+
     '<small>Учебные точки. Точные адреса не указаны.</small></div></div>'+
     (account()?'<a class="map-workspace-link" href="#map-projects">Карта всех объектов пространства →</a>':'')+'</section>';
@@ -199,11 +201,18 @@ function replaceTrainingMap(card, region, siteId) {
   return next;
 }
 
+document.addEventListener("click",event=>{
+ const close=event.target.closest("[data-close-site]");
+ if(!close)return;
+ const card=close.closest("[data-atlas-card]");
+ card.classList.remove("site-open");
+ card.querySelector('[data-map-site][aria-pressed=true]')?.focus({preventScroll:true});
+});
 function selectMapSite(control, id) {
   const card = control.closest("[data-atlas-card]");
   const region = NVTrainingMaps.forRoute(card.dataset.region);
   if (!region?.sites.some(site => site.id === id)) return;
-  const next = replaceTrainingMap(card,region,id);
+  const next = replaceTrainingMap(card,region,id);next.classList.add("site-open");
   if (!card.hasAttribute("data-dashboard-atlas")) window.history.replaceState(null,"","#"+region.route+"/"+id);
   const target = control.hasAttribute("data-map-site") ? '[data-map-site="'+id+'"]' : "[data-map-select]";
   next.querySelector(target).focus({preventScroll:true});
@@ -1303,8 +1312,8 @@ function render(){
  const [mapPath,siteId]=location.hash.slice(1).split("/");
  const publicRegion=NVTrainingMaps.forRoute(mapPath);
  const region=publicRegion || (mapPath==="map-enter" && NVTrainingMaps.forSite(siteId));
- if(!account() && publicRegion){
-   stopGoogleResize();document.body.classList.remove("nv90-auth");$("#nav").hidden=true;$(".top").hidden=true;
+ if(publicRegion && (!account() || window.parent!==window)){
+   document.body.classList.toggle("embedded-atlas",window.parent!==window);stopGoogleResize();document.body.classList.remove("nv90-auth");$("#nav").hidden=true;$(".top").hidden=true;
    $("#app").innerHTML='<div class="region-public"><header class="region-brand"><a href="./"><img src="art/nvtsk-approved.webp" width="31" height="28" alt="">Nvtsk System</a><a href="#register">Регистрация</a></header>'+trainingMap(publicRegion,siteId)+'</div>';return;
  }
  if(!account()){
@@ -1315,7 +1324,7 @@ function render(){
  stopGoogleResize();document.body.classList.remove("nv90-auth");$("#nav").hidden=false;$(".top").hidden=false;
  let r=location.hash.slice(1)||"dashboard";if(r==="field"){r="projects";location.hash="projects"}
  const grid=gridRoute(r);
- $(".local").textContent="Local First";
+ $(".local").textContent="Cloud Workspace";
  const sectionName=r.startsWith("partner/")?"Контрагент":r.startsWith("member/")?"Профиль участника":r.startsWith("team/")?"Сообщество":r.startsWith("shard/")?"Shard":r.startsWith("case/")?"Project":({company:"Профиль фирмы",finance:"Финансы",merit:"Merit",analytics:"Аналитика",projects:"Projects",tasks:"Приёмка",team:"Сообщество",network:"Grid",lager:"Склад",garage:"Garage",fuhrpark:"Автопарк",pulse:"Финансы и Merit",social:"Уведомления",settings:"Настройки","alpha-lab":"ALPHA LAB"})[r]||"Рабочее пространство";
  const sectionTitle=region?region.name:r==="map-projects"?"Карта объектов":grid?"Grid":r==="dashboard"?"Центр":r.startsWith("rental/")?"Сделка · Rental":r.startsWith("rental-partner/")?"Партнёр · Rental":sectionName;const company=lab && (r==="dashboard" || r==="alpha-lab") ? "Nvtsk System" : lab ? actor().company||"ALPHA LAB" : activeWorkspace().name;
  const context=$("#nv108-context");if(context)context.textContent=company;

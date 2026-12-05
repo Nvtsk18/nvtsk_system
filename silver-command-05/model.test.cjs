@@ -119,7 +119,7 @@ roleAct('material',{id:'roleitem',title:'Rail',sku:'RAIL-001',qty:10});
 roleAct('actor',{id:'keeper'});
 deny('case',{id:'unauthorized',title:'No',city:'Demo',price:1});
 deny('accept',{shardId:'roleshard'});
-roleAct('move',{id:'keeperissue',type:'issue',qty:2,itemId:'roleitem',shardId:'roleshard'});
+roleAct('move',{id:'keeperissue',recipientId:'member-0',type:'issue',qty:2,itemId:'roleitem',shardId:'roleshard'});
 roleAct('actor',{id:'member-0'});
 deny('move',{id:'installerissue',type:'issue',qty:1,itemId:'roleitem',shardId:'roleshard'});
 deny('accept',{shardId:'roleshard'});
@@ -165,7 +165,7 @@ assert.equal(work.cases[0].price,1000,"Tasks cannot mint Merit or alter project 
 // Warehouse picker must match model.js: only draft Shards accept issue/return.
 const {readFileSync} = require('node:fs');
 const appSource = readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
-assert.match(appSource,/if\(kind==="move"\)\{const open=state\.shards\.filter\(s=>s\.status==="draft"\)/);
+assert.match(appSource,/open=state\.shards\.filter\(s=>s\.status==="draft"(?:&&|\))/);
 assert.doesNotMatch(appSource,/if\(kind==="move"\)\{const open=state\.shards\.filter\(s=>s\.status!=="accepted"\)/);
 
 

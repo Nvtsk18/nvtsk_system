@@ -1,0 +1,472 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NVTSK Cloud Workspace</title><link rel="stylesheet" href="cloud-mobile.css"><link rel="stylesheet" href="silver-mobile.css"><script src="vendor/supabase-2.119.2.js"></script><body>
+<header><img src="art/nvtsk-approved.webp" alt=""><b>NVTSK SYSTEM</b><a href="index.html">Local First</a></header><main>
+<p id="status" role="status">Подключение…</p>
+<section id="auth"><h1>Ваша бригада</h1><form id="credentials" aria-busy="true"><label>Email<input id="email" type="email" required autocomplete="email"></label><label>Пароль<input id="password" required minlength="6" type="password" autocomplete="current-password"></label><button type="submit" id="login" disabled>Войти</button><button type="button" id="signup" disabled>Создать аккаунт</button><button type="button" id="google" hidden>Войти через Google</button></form></section><div id="workspace" hidden><label>Пространство<select id="spaces"></select></label><nav id="cloudNav" aria-label="Навигация"><button data-tab="grid">Grid</button><button data-tab="workspace">Workspace</button><button data-tab="messages">Сообщения</button><button data-tab="profile">Профиль</button></nav>
+<section id="atlas"><h2>Grid</h2><div class="toggle"><button id="showMap">Карта</button><button id="showFeed">Лента</button></div><div id="mapPane"><p>Учебные объекты · Bodensee и Osnabrück</p><iframe loading="lazy" id="mapFrame" title="Карта учебных объектов"></iframe></div><div id="caseFeed"><div id="postsList" aria-live="polite"></div><h3>Мои объекты</h3><div id="caseLinks"></div></div>
+<details id="gridCreate"><summary>Создать</summary><button data-grid-start="budget">Case</button><button data-grid-start="value">Shard</button><button data-grid-start="dealScope">Предложение</button><button data-grid-start="postText">Публикацию</button></details>
+<form id="postForm" hidden><label>Сообщение бригаде<textarea id="postText" required maxlength="2000"></textarea></label><button id="publishPost" type="submit">Опубликовать</button></form></section>
+<section id="dna"><h2>Silver DNA Center</h2><p>Цифровые паспорта · единая система</p><div id="dnaCenter" class="dna-center"></div><article class="dna-passport"><h3>Individual Merit DNA</h3><div id="individual"></div></article><article class="dna-passport"><h3>Creator DNA</h3><p id="creator"></p></article><article class="dna-passport"><h3>Quality DNA</h3><div id="quality"></div></article><article class="dna-passport"><h3>Trust DNA</h3><p id="trust"></p><small>История приёмки · платёжная надёжность пока не оценена</small></article></section><p id="queueStatus" role="status"></p><button id="logout">Выйти</button><section><input id="name" placeholder="Название пространства"><button id="create">Создать пространство</button><button id="refresh">Обновить данные</button><input id="invite" placeholder="Код приглашения"><button id="join">Принять приглашение</button><details id="inviteTools" hidden><summary>Пригласить участника</summary><input id="inviteEmail" type="email" placeholder="Email участника"><select id="inviteRole"><option value="member">Участник</option><option value="manager">Руководитель</option></select><button id="makeInvite">Получить код приглашения</button><output id="inviteCode"></output></details></section><section><h2>Case</h2><input id="budget" type="number" min="1" step="1" placeholder="Бюджет в евроцентах"><button id="case">Создать Case</button><h2>Shard</h2><select id="caseid" aria-label="Рабочий Case"></select><div class="case-shortcuts"><button id="caseContact" type="button">Связаться по Case</button><button id="caseDocuments" type="button">Фото и PDF</button><button id="caseTerms" type="button">Условия / Nachtrag</button></div><section id="caseDocumentsPanel" hidden aria-label="Документы Case"><h3>Фото и PDF</h3><p>Доступные вам файлы выбранного Case</p><button id="caseDocumentsRefresh" type="button">Обновить документы</button><div id="caseDocumentList" aria-live="polite"></div></section><label>Участник<select id="member"></select></label><input id="value" type="number" min="1" step="1" placeholder="Стоимость в евроцентах"><button id="shard">Создать Shard</button><select id="shardid" aria-label="Выбранный Shard"></select><button id="shardContact" type="button">Связаться по Shard</button><p id="shardActionStatus" role="status"></p><p id="shardReviewNote" hidden></p><label id="shardReturnLabel" hidden>Что необходимо исправить<textarea id="shardReturnReason" maxlength="2000" rows="3"></textarea></label><button id="shardReturn" hidden type="button">Вернуть на доработку</button><input id="evidence" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><p id="uploadStatus" role="status"></p><button id="submit">Сдать работу</button><button id="master">Подтвердить Master</button><select id="tag"><option>HAND</option><option>HEAD</option><option>MASTER</option></select><button id="accept">Принять работу</button></section><section><h2>Grid</h2><input id="skills" placeholder="Навыки через запятую"><input id="minutes" type="number" placeholder="Доступные минуты"><button id="available">Объявить доступность</button><label>Материалы · артикул и количество на строку<textarea id="bom" placeholder="RAIL 30"></textarea></label><button id="match">Проверить готовность Case</button><div class="metrics" id="gridresult"></div><h3>Adaptive Core</h3><label>Требуемые навыки и BOM — из полей Grid</label><input id="requiredMinutes" type="number" min="0" placeholder="Требуемые минуты на участника"><label><input id="needsTransport" type="checkbox" checked>Нужен транспорт</label><button id="adaptiveRefresh">Пересчитать готовность</button><article class="dna-passport"><h3>Adaptive Readiness</h3><div class="metrics" id="adaptiveView" aria-live="polite"></div></article><h3>Рекомендуемые действия</h3><div id="adaptiveActions"></div><h3>Company DNA</h3><button id="companyRefresh">Обновить паспорт компании</button><article class="dna-passport"><h3>Company DNA</h3><div class="metrics" id="companyView"></div></article><h3>Team DNA</h3><input id="teamName" placeholder="Название бригады"><button id="teamCreate">Создать бригаду</button><select id="teamSelect"></select><button id="teamRefresh">Обновить паспорт</button><button id="teamJoin">Добавить выбранного участника</button><button id="teamLeave">Исключить выбранного участника</button><button id="teamAssign">Назначить бригаду на Case</button><article class="dna-passport"><h3>Team DNA</h3><div class="metrics" id="teamPassport"></div></article><h3>Grid Team Matching</h3><input id="teamRate" type="number" min="0" step="0.01" placeholder="Плановая ставка €/ч"><button id="teamMatch">Найти бригады для Case</button><div id="teamMatches"></div><h3>Learning DNA</h3><input id="learnType" placeholder="Тип работ, например PV"><input id="learnUnits" type="number" min="0.01" step="0.01" placeholder="Объём в единицах выбранного типа"><input id="learnMinutes" type="number" min="1" placeholder="Прогноз человеко-минут"><button id="saveForecast">Сохранить прогноз Case</button><select id="learnForecast"></select><button id="saveResult">Подтвердить фактический объём Case</button><select id="feedbackKind"><option>material</option><option>transport</option><option>candidate</option><option>schedule</option><option>deal</option><option>finance</option></select><select id="feedbackOutcome"><option>resolved</option><option>unresolved</option><option>unknown</option></select><button id="saveFeedback">Записать результат рекомендации</button><button id="learnRefresh">Обновить модель</button><article class="dna-passport"><h3>Learning DNA</h3><div class="metrics" id="learnView"></div></article></section><section><h2>Resource & Time DNA</h2><input id="sku" placeholder="Артикул материала"><input id="unit" placeholder="Единица: m, pcs"><input id="qty" type="number" min="0.001" step="0.001" placeholder="Количество"><button id="stockAdd">Пополнить склад</button><button id="reserve">Резерв для выбранного Case</button><select id="reservations"></select><button id="issue">Выдать резерв</button><button id="cancelReserve">Отменить резерв</button><button id="resourceRefresh">Обновить ресурсы</button><article class="dna-passport"><h3>Resource DNA</h3><div class="metrics" id="resourceView"></div></article><input id="workDate" type="date"><input id="workMinutes" type="number" min="1" max="1440" placeholder="Рабочие минуты"><button id="logTime">Записать время выбранного Shard</button><select id="workLogs"></select><button id="confirmTime">Подтвердить часы</button><button id="timeRefresh">Обновить часы</button><article class="dna-passport"><h3>Time DNA</h3><div class="metrics" id="timeView"></div></article><button id="dealForecast">Расчёт по согласованной ставке</button><div class="metrics" id="forecastView"></div></section><section id="financeDNA" class="finance-dna"><h2>Finance DNA</h2><p class="finance-caption">Финансовый паспорт Case</p><div class="metrics finance-metrics" id="financial"></div><div id="financeEntry"><label>Сумма, €<input id="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="250,00"></label><label>Банковский идентификатор<input id="bankReference" maxlength="200" autocomplete="off" placeholder="Referenz / Transaktions-ID"></label><button id="pay">Записать перевод</button></div><input id="paymentid" type="hidden"><button id="confirm" hidden>Подтвердить получение</button><button id="finance">Обновить финансы</button><h3>История платежей</h3><div id="paymentHistory" class="metrics" aria-live="polite"></div></section><section id="island"><h2>Silver Island <span id="unread"></span></h2><p id="dialogScopeLabel" aria-live="polite"></p><button id="returnCase" hidden type="button">Назад в Case</button><button id="allDialogs" hidden type="button">Все диалоги</button><label id="contactRecipientLabel" hidden>Собеседник<select id="contactRecipient"></select></label><select id="context"><option value="case">Case</option><option value="shard">Shard</option></select><button id="newdialog">Диалог с выбранным исполнителем</button><button id="dialogsrefresh">Обновить диалоги</button><select id="dialogs"></select><div id="messages" aria-live="polite"></div><textarea id="message" maxlength="8000" placeholder="Сообщение"></textarea><button id="sendmessage">Отправить</button><h3>Согласование сделки</h3><select id="dealKind"><option value="base">Основной договор</option><option value="nachtrag">Nachtrag</option></select><select id="dealMode"><option value="fixed">Фиксированная цена</option><option value="hourly">За час</option><option value="piece">За единицу</option></select><input id="dealAmount" type="number" min="0.01" step="0.01" placeholder="Сумма / ставка, €"><textarea id="dealScope" placeholder="Объём работ и условия"></textarea><button id="dealCreate">Предложить условия выбранному участнику</button><button id="dealRefresh">Обновить сделки</button><select id="dealList"></select><div class="metrics" id="dealDetails"></div><button id="dealPropose">Встречное предложение</button><button id="dealAccept">Подтвердить текущую версию</button></section><p id="data" hidden></p></div></main><script type="module">
+import {authenticatedQueue} from './offline-auth.mjs';
+import {dnaEvents} from './dna-events.mjs';
+import {setupMobile,metrics} from './cloud-mobile.mjs';
+import {enhanceSilver} from './silver-mobile.mjs';
+import {setupGridNetwork} from './grid-network-ui.mjs';
+import {shardControls} from './grid-participation.mjs';
+const {createClient} = window.supabase;
+import {connectCloud,cloudUrl,cloudKey} from "./cloud-client.js";
+import {planActions,confirmAction} from "./adaptive-actions.mjs";
+import {learn,predict} from "./adaptive-learning.mjs";
+import {matchTeams} from "./grid-team-matching.mjs";
+import {assessCase} from "./adaptive-readiness.mjs";
+import {unifiedAPI} from "./unified-api.mjs";
+const authenticated=createClient(cloudUrl,cloudKey);
+let principal=null;
+const dataClient=createClient(cloudUrl,cloudKey,{accessToken:async()=>{
+  const {data,error}=await authenticated.auth.getSession();
+  if(error)throw error;
+  if(!principal || principal!==data.session?.user.id)throw Error('Сессия изменилась');
+  return data.session.access_token;
+}});
+const raw={auth:authenticated.auth,storage:dataClient.storage,
+  from:dataClient.from.bind(dataClient),rpc:dataClient.rpc.bind(dataClient),
+  channel:authenticated.channel.bind(authenticated),removeChannel:authenticated.removeChannel.bind(authenticated)};
+
+const api=unifiedAPI(raw);
+const c=await connectCloud(()=>raw), el=id=>document.getElementById(id), val=id=>el(id).value;
+const mobile=setupMobile(el);
+enhanceSilver(el,mobile);
+const status=t=>el("status").textContent=t;
+const bind=(id,fn)=>el(id).addEventListener("click",async event=>{event.preventDefault();el(id).disabled=true;try{const ticket=epoch,message=await fn();if(ticket!==epoch)return;if(ticket===epoch&&message!==false&&mutationKinds[id])void dna.emit(mutationKinds[id]);if(message!==false)status(typeof message==="string"?message:"Операция выполнена");}catch(e){status(e.message||String(e));}finally{el(id).disabled=false;}});
+let workspaceRole=null, visibleShards=[], visibleMembers=[];
+let contactScope=null,documentEpoch=0;
+const mayManage=()=>['owner','manager'].includes(workspaceRole);
+let refreshSequence=0;let queue=null, epoch=0, dnaChannel=null, dnaPoll=null;
+const dna=dnaEvents({context:()=>principal&&val('spaces')?JSON.stringify([epoch,principal,val('spaces'),val('caseid'),val('shardid')]):null,readers:{profile:refresh,team:teamRefresh,company:companyRefresh,finance:refreshFinance,time:timeRefresh,resource:resourceRefresh,learning:learnRefresh,adaptive:adaptiveRefresh},onError:(name,e)=>console.warn('DNA refresh',name,e.message)});
+const mutationKinds={pay:'payment',confirm:'payment',confirmTime:'time',logTime:'time',stockAdd:'resource',reserve:'resource',issue:'resource',cancelReserve:'resource',teamCreate:'team',teamJoin:'team',teamLeave:'team',teamAssign:'team',saveForecast:'learning',saveResult:'learning',saveFeedback:'learning',dealAccept:'deal',dealPropose:'deal',available:'availability'};
+const network=setupGridNetwork(el,api.network,()=>principal?JSON.stringify([epoch,principal]):null,{refreshCases:refresh,goHome:()=>mobile.show('workspace'),goGrid:()=>mobile.show('grid')});
+el('cloudNav').addEventListener('click',()=>void network.refresh());
+function detach() {
+  network.clear();
+  epoch++; workspaceRole=null;visibleShards=[];visibleMembers=[];contactScope=null;++documentEpoch;el("caseDocumentsPanel").hidden=true;el("caseDocumentList").replaceChildren();el("message").value="";el("contactRecipient").replaceChildren();el("contactRecipientLabel").hidden=true;el("dialogScopeLabel").textContent="";el("returnCase").hidden=el("allDialogs").hidden=true; el('postForm').hidden=true;el('postText').value='';el('postsList').replaceChildren(); ++adaptiveEpoch; ++dialogEpoch; clearDeal(); stopLive(); dna.reset(); if(dnaChannel)raw.removeChannel(dnaChannel);dnaChannel=null;clearInterval(dnaPoll);dnaPoll=null; queue?.close(); queue=null;
+  el('queueStatus').textContent=''; el('uploadStatus').textContent='';
+  el('evidence').value='';el('bankReference').value='';el('amount').value='';el('paymentid').value='';el('paymentHistory').replaceChildren();el('financeEntry').hidden=true; el('inviteCode').textContent='';
+  el('quality').replaceChildren();el('trust').textContent='';el('individual').replaceChildren(); el('creator').textContent=''; el('caseLinks').replaceChildren();
+  el('inviteTools').hidden=true;for(const id of ['resourceView','timeView','teamPassport','companyView','learnView','adaptiveView','reservations','workLogs','teamSelect','learnForecast','dialogs'])el(id)?.replaceChildren();
+  for(const node of el('workspace').querySelectorAll('.metrics, #messages, #adaptiveActions, #teamMatches, #unread'))node.replaceChildren();
+  for (const id of ['caseid','member','shardid']) el(id).replaceChildren();
+  showEvidence();
+}
+async function attach() {
+  const ticket=epoch,w=val('spaces');
+  if(!w)return;
+  const next=await authenticatedQueue(raw,w);
+  if(ticket!==epoch || val('spaces')!==w){next.close();return;}
+  queue=next; queueLabel(); connectDNA(w,ticket);
+}
+function connectDNA(w,ticket){
+ let revision=null,busy=false;
+ const valid=()=>ticket===epoch&&w===val('spaces');
+ const changed=()=>{if(valid())void dna.emit('remote');};
+ const poll=async()=>{if(!valid()||busy||document.hidden)return;busy=true;try{const {data,error}=await raw.from('dna_revisions').select('revision').eq('workspace_id',w).order('revision',{ascending:false}).limit(1).maybeSingle();if(error||!valid())return;const next=data?.revision??null;if(next!==revision){revision=next;changed();}}finally{busy=false;}};
+ dnaChannel=raw.channel('dna:'+w).on('postgres_changes',{event:'UPDATE',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).on('postgres_changes',{event:'INSERT',schema:'public',table:'dna_revisions',filter:'workspace_id=eq.'+w},changed).subscribe(state=>{if(state==='SUBSCRIBED')changed();});
+ dnaPoll=setInterval(()=>poll().catch(()=>{}),30000);void poll().catch(()=>{});
+}
+function queueLabel(){
+  el('queueStatus').textContent=queue?.durable?(queue.pending().length?'Ожидают отправки: '+queue.pending().length:''):'Для изменений нужен интернет';
+}
+async function flushQueue(){
+  const active=queue;
+  if(!active || !navigator.onLine)return;
+  const result=await active.flush();
+  if(active!==queue)return;
+  queueLabel();
+  if(result.status==='blocked')el('queueStatus').textContent='Ожидает отправки · '+result.error;
+  return result;
+}
+window.addEventListener('online',()=>flushQueue().then(async result=>{await refresh();if(result?.status==='ok')void dna.emit('sync');}).catch(e=>status(e.message)));
+async function sendCommand(command,payload){
+  const active=queue;
+  if(!active)throw Error('Выберите пространство');
+  const existing=command==='advance' && active.pending().some(op=>op.command===command && op.payload.id===payload.id && op.payload.action===payload.action);
+  if(!existing)await active.enqueue(command,payload);
+  if(active!==queue)return false;
+  const result=await flushQueue();
+  if(active!==queue)return false;
+  queueLabel();
+  if(!navigator.onLine || result?.status!=='ok')return 'Операция ожидает отправки'+(result?.error?' · '+result.error:'');
+  await refresh();
+  if(command==='case')void network.refresh();
+  void dna.emit(command==='advance'?'accept':'sync');
+  return 'Сохранено';
+}
+async function refresh(){const ticket=epoch,seq=++refreshSequence;if(!val("spaces")){el("data").textContent="Нет рабочего пространства";return;}const w=val("spaces"), snap=await c.snapshot(w);if(seq!==refreshSequence||ticket!==epoch||w!==val("spaces"))return;
+const {data:members,error}=await raw.rpc("workspace_directory",{w});if(error)throw error;if(seq!==refreshSequence||ticket!==epoch||w!==val("spaces"))return;
+function options(id,rows,label){const select=el(id),old=select.value;select.replaceChildren();for(const row of rows){const o=document.createElement("option");o.value=row.id;o.textContent=label(row);select.append(o);}if([...select.options].some(o=>o.value===old))select.value=old;}
+workspaceRole=snap.role;visibleShards=snap.shards||[];visibleMembers=members||[];
+options("member",members,m=>m.nickname+" · "+m.role);
+options("caseid",snap.cases||[],x=>"Case "+x.id.slice(0,8));
+options("shardid",(snap.shards||[]).filter(x=>x.case_id===val("caseid")),x=>"Shard "+x.id.slice(0,8)+" · "+x.status);
+el("inviteTools").hidden=snap.role!=="owner";el('financeEntry').hidden=snap.role!=='owner';
+const balances={HAND:0,HEAD:0,MASTER:0};
+for(const row of snap.merit||[])if(row.member_id===principal && Object.hasOwn(balances,row.tag))balances[row.tag]+=Number(row.amount_cents)/100;
+metrics(el('individual'),Object.entries(balances).map(([key,n])=>[key,n+' Merit']));
+showEvidence();
+const creator=await api.finance.creatorMerit();
+if(seq!==refreshSequence||ticket!==epoch||w!==val("spaces"))return;
+el('creator').textContent=creator+' C-Merit за подтверждённые оплаты';
+const mine=(snap.shards||[]).filter(row=>row.member_id===principal);
+metrics(el('quality'),[['Ожидают MASTER',mine.filter(s=>s.status==='submitted').length],['Ожидают заказчика',mine.filter(s=>s.status==='master_accepted').length],['Приняты заказчиком',mine.filter(s=>s.status==='accepted').length]]);
+el('trust').textContent=mine.some(s=>s.status==='accepted')?'Есть работы с подтверждённой приёмкой':'Пока нет работ с подтверждённой приёмкой';
+el('caseLinks').replaceChildren();
+for(const project of snap.cases||[]){const b=document.createElement('button');b.textContent='Case '+project.id.slice(0,8);b.onclick=()=>{el('caseid').value=project.id;el('caseid').dispatchEvent(new Event('change'));mobile.openTool('caseid');};b.dataset.caseId=project.id;el('caseLinks').append(b);}
+if(!el('caseLinks').childElementCount)el('caseLinks').textContent='В этом пространстве пока нет доступных объектов';}
+async function refreshPosts(){
+ const w=val('spaces'),ticket=epoch;
+ if(!w)return;
+ const posts=await api.grid.posts(w);
+ if(ticket!==epoch||w!==val('spaces'))return;
+ const names=new Map(Array.from(el('member').options,o=>[o.value,o.textContent]));
+ const list=el('postsList');list.replaceChildren();
+ for(const post of posts){
+   const card=document.createElement('article'),author=document.createElement('small'),body=document.createElement('p');
+   card.className='dna-passport';author.textContent=(names.get(post.author)||'Участник')+' · '+new Date(post.created_at).toLocaleDateString('de-DE');
+   body.textContent=post.body;card.append(author,body);list.append(card);
+ }
+ if(!posts.length)list.textContent='Пока нет публикаций в этом пространстве';
+}
+el('showFeed').addEventListener('click',()=>refreshPosts().catch(e=>status(e.message)));
+el('gridCreate').addEventListener('click',event=>{
+ const target=event.target.closest('[data-grid-start]')?.dataset.gridStart;
+ if(!target)return;
+ if(!queue){mobile.openTool('name');return;}
+ el('gridCreate').open=false;
+ if(target==='postText'){mobile.feed(true);el('postForm').hidden=false;}
+ else mobile.openTool(target);
+ el(target).focus();
+});
+el('postForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const body=val('postText').trim(),w=val('spaces'),ticket=epoch;
+ if(!w||!body||!principal)return;
+ const key=JSON.stringify(['nvtsk.grid.intent',principal,w]),prior=JSON.parse(sessionStorage.getItem(key)||'null');
+ const id=prior?.body===body?prior.id:crypto.randomUUID();
+ sessionStorage.setItem(key,JSON.stringify({id,body}));el('publishPost').disabled=true;
+ try{
+  await api.grid.publish(w,id,body);
+  sessionStorage.removeItem(key);
+  if(ticket!==epoch)return;
+  el('postText').value='';el('postForm').hidden=true;await refreshPosts();
+ }catch(e){if(ticket===epoch)status(e.message);}finally{el('publishPost').disabled=false;}
+});
+async function load(){detach();const previousWorkspace=val('spaces'),ticket=epoch,s=await c.session();if(ticket!==epoch)return;principal=s.session?.user.id??null;el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;if(s.session)el("password").value="";el("data").textContent="";el("spaces").replaceChildren();if(s.session){const spaces=await c.workspaces();if(ticket!==epoch)return;for(const w of spaces){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}if(spaces.some(w=>w.id===previousWorkspace))el("spaces").value=previousWorkspace;if(!spaces.length)mobile.show("grid");if(!el("mapFrame").hasAttribute("src"))el("mapFrame").src="index.html#map-bodensee";await attach();await flushQueue();await refresh();void network.refresh();}}
+bind("login",async()=>{if(!el("credentials").reportValidity())return false;await c.signIn(val("email"),val("password"));await load();});
+bind("signup",async()=>{if(!el("credentials").reportValidity())return false;await c.signUp(val("email"),val("password"));await load();if(! (await c.session()).session)alert("Подтвердите email перед входом");});
+bind("logout",async()=>{detach();el("workspace").hidden=true;try{await c.signOut();}finally{location.reload();}});
+bind('makeInvite',async()=>{el('inviteCode').textContent=await api.workspace.invite(val('spaces'),val('inviteEmail'),val('inviteRole'));});
+bind('google',()=>c.google());
+bind("create",async()=>{await c.createWorkspace(val("name"));await load();});
+bind("join",async()=>{await c.acceptInvite(val("invite"));await load();});
+bind("refresh",refresh);
+bind("case",()=>{const budget=Number(val("budget"));if(!Number.isSafeInteger(budget)||budget<=0)throw Error("Введите бюджет в евроцентах");return sendCommand("case",{id:crypto.randomUUID(),budget});});
+bind("shard",()=>{const value=Number(val("value")),caseId=val("caseid"),member=val("member");if(!caseId||!member||!Number.isSafeInteger(value)||value<=0)throw Error("Выберите объект, исполнителя и стоимость");return sendCommand("shard",{id:crypto.randomUUID(),caseId,member,value});});
+function selectedShard(){return visibleShards.find(s=>s.id===val('shardid')&&s.case_id===val('caseid'));}
+function evidenceKey(){const rev=selectedShard()?.review_revision||0;return JSON.stringify(['nvtsk.evidence.v1',principal,val("spaces"),val("caseid"),val("shardid"),...(rev>0?[rev]:[])]);}
+function showEvidence(){
+ const row=visibleShards.find(s=>s.id===val('shardid')&&s.case_id===val('caseid'));
+ const actions=shardControls(row,workspaceRole,principal);
+ const reviewEnabled=Number.isInteger(row?.review_revision);
+ const canReturn=reviewEnabled&&(actions.master||actions.accept);
+ el('shardReturnLabel').hidden=el('shardReturn').hidden=!canReturn;
+ el('shardReviewNote').hidden=!(row?.review_revision>0);
+ el('shardReviewNote').textContent=row?.review_revision>0?'Доработка №'+row.review_revision+' · '+(row.review_note||''):'';
+ if(!canReturn)el('shardReturnReason').value='';
+ for(const id of ['caseContact','caseDocuments','caseTerms'])el(id).hidden=!workspaceRole||!val('caseid');
+ el('shardContact').hidden=!row;
+ for(const id of ['budget','case','value','shard'])el(id).hidden=!actions.create;
+ for(const id of ['evidence','submit'])el(id).hidden=!actions.submit;
+ el('master').hidden=!actions.master;
+ for(const id of ['tag','accept'])el(id).hidden=!actions.accept;
+ const stage={reserved:'Назначен · ожидает сдачи',submitted:'Сдан · ожидает Master',master_accepted:'Master принял · ожидает заказчика',accepted:'Работа принята · Merit начислен'};
+ el('shardActionStatus').textContent=row?(row.status==='reserved'&&row.review_revision>0?'Возвращён на доработку · требуется новый фотоотчёт':stage[row.status]||'Статус: '+row.status):'Выберите Shard';
+ const submitted=['submitted','master_accepted','accepted'].includes(row?.status)&&row.evidence?.length;
+ el('uploadStatus').textContent=submitted?'Фотоотчёт сдан':localStorage.getItem(evidenceKey())?'Есть незавершённая отправка. Нажмите «Сдать работу», чтобы проверить фото.':'';
+}
+
+bind("submit",async()=>{
+  const ticket=epoch,caseId=val("caseid"),shard=val("shardid"),revision=selectedShard()?.review_revision||0,key=evidenceKey(),file=el("evidence").files[0];
+  if(!caseId||!shard||!principal)throw Error('Выберите объект и Shard');
+  const current=()=>ticket===epoch&&key===evidenceKey();
+  let id=localStorage.getItem(key);
+  if(!id&&!file)throw Error('Выберите файл');
+  el('uploadStatus').textContent='Проверяем фотоотчёт…';
+  const session=(await c.session()).session;
+  if(!current()||session?.user.id!==principal)return false;
+  const scoped=unifiedAPI(createClient(cloudUrl,cloudKey,{accessToken:async()=>session.access_token}));
+  if(id){
+    const request={shardId:shard,user:principal};
+    const check=await scoped.media.recover(caseId,id,request);
+    if(check.status!=='uploaded'){
+      if(!file)throw Error('Выберите исходный файл для повторной загрузки');
+      await scoped.media.retry(caseId,id,file,request);
+    }
+  }else{
+    id=await scoped.media.upload(caseId,shard,file,registered=>localStorage.setItem(key,registered));
+  }
+  if(!current())return false;
+  // An uncertain response can follow a committed submission. Read its confirmed state first.
+  const snapshot=await scoped.workspace.snapshot(val('spaces'));
+  if(!current())return false;
+  const row=snapshot.shards?.find(item=>item.id===shard);
+  if(!row)throw Error('Shard недоступен');
+  if((row.review_revision||0)!==revision)throw Error('Попытка сдачи изменилась. Обновите Case.');
+  const alreadySubmitted=row.status!=='reserved' && row.evidence?.includes(id);
+  const result=alreadySubmitted?'Сохранено':row.review_revision>0?await versionedReview(row,'submit',{p_evidence:[id]}):await sendCommand('advance',{id:shard,action:'submit',evidence:[id]});
+  if(result==='Сохранено'&&current()){localStorage.removeItem(key);el('evidence').value='';el('uploadStatus').textContent='Фотоотчёт сдан';}
+  return result;
+});
+async function listCaseDocuments(){
+ const ticket=++documentEpoch,actor=principal,w=val('spaces'),caseId=val('caseid');
+ const root=el('caseDocumentList'),valid=()=>ticket===documentEpoch&&actor===principal&&w===val('spaces')&&caseId===val('caseid');
+ root.replaceChildren();if(!actor||!caseId)return false;
+ root.textContent='Загружаем документы…';
+ let rows;
+ try{rows=await api.media.list(caseId);}catch(e){if(valid())root.textContent='Не удалось загрузить документы: '+(e.message||'Ошибка');return false;}
+ if(!valid())return false;
+ root.replaceChildren();
+ if(!rows.length)root.textContent='Доступных документов пока нет';
+ for(const row of rows){
+  const card=document.createElement('article'),name=document.createElement('strong'),kind=document.createElement('small'),download=document.createElement('button');
+  card.className='case-role-card';name.textContent=row.filename;kind.textContent=row.shard_id?'Фотоотчёт / документ Shard '+row.shard_id.slice(0,8):'Документ Case';
+  download.type='button';download.textContent='Скачать';download.onclick=async()=>{
+   if(!valid())return;download.disabled=true;
+   try{const blob=await api.media.download(row.id);if(!valid())return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=row.filename||'document';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   catch(e){if(valid())status(e.message||'Не удалось скачать документ');}finally{download.disabled=false;}
+  };card.append(name,kind,download);root.append(card);
+ }
+ return false;
+}
+bind('caseDocuments',async()=>{el('caseDocumentsPanel').hidden=false;return listCaseDocuments();});
+bind('caseDocumentsRefresh',listCaseDocuments);
+for(const id of ['spaces','caseid'])el(id).addEventListener('change',()=>{++documentEpoch;el('caseDocumentsPanel').hidden=true;el('caseDocumentList').replaceChildren();});
+async function versionedReview(row,action,extra={}){
+ if(!row||!principal||!Number.isInteger(row.review_revision))throw Error('Доработка недоступна');
+ const ticket=epoch,w=val('spaces'),actor=principal,caseId=val('caseid'),shardId=row.id;
+ const valid=()=>ticket===epoch&&actor===principal&&w===val('spaces')&&caseId===val('caseid')&&shardId===val('shardid');
+ const payload={p_workspace:w,p_id:shardId,p_revision:row.review_revision,p_expected_status:row.status,p_action:action,...extra};
+ const key=JSON.stringify(['nvtsk.review.v1',actor,w,shardId,row.review_revision,row.status,action]);
+ const session=(await c.session()).session;if(!valid()||session?.user.id!==actor)return false;
+ if(!navigator.locks)throw Error('Для безопасной приёмки нужен браузер с Web Locks');
+ return navigator.locks.request(key,async()=>{
+  if(!valid())return false;
+  const prior=JSON.parse(localStorage.getItem(key)||'null');
+  if(prior&&JSON.stringify(prior.payload)!==JSON.stringify(payload))throw Error('Повторите прежнюю операцию с теми же данными');
+  const intent=prior||{id:crypto.randomUUID(),payload};localStorage.setItem(key,JSON.stringify(intent));
+  const scoped=unifiedAPI(createClient(cloudUrl,cloudKey,{accessToken:async()=>session.access_token}));
+  let receipt;
+  try{receipt=await scoped.review.advance({...payload,p_operation:intent.id});}
+  catch(e){if(e.code==='P0001'||e.code==='42501')localStorage.removeItem(key);throw e;}
+  if(receipt?.id!==shardId||!Number.isInteger(receipt.revision))throw Error('Операция не подтверждена');
+  localStorage.removeItem(key);if(!valid())return false;
+  await refresh();if(!valid())return false;void dna.emit('accept');return 'Сохранено';
+ });
+}
+bind('shardReturn',async()=>{
+ const row=selectedShard(),reason=val('shardReturnReason').trim(),actions=shardControls(row,workspaceRole,principal);
+ if(!actions.master&&!actions.accept)throw Error('Возврат недоступен');
+ if(!reason||reason.length>2000)throw Error('Укажите, что необходимо исправить');
+ if(!window.confirm('Вернуть Shard на доработку? Merit не начисляется.'))return false;
+ return versionedReview(row,'return',{p_reason:reason});
+});
+bind("master",()=>{const row=selectedShard();return row?.review_revision>0?versionedReview(row,'master_accept'):sendCommand("advance",{id:val("shardid"),action:"master_accept"});});
+bind("accept",()=>{if(!window.confirm("Принять работу окончательно? Будет начислен Merit с уровнем "+val("tag")+"."))return false;const row=selectedShard();return row?.review_revision>0?versionedReview(row,'client_accept',{p_tag:val("tag")}):sendCommand("advance",{id:val("shardid"),action:"client_accept",tag:val("tag")});});
+el("spaces").addEventListener("change",async()=>{detach();try{await attach();await flushQueue();await refresh();void network.refresh();}catch(e){status(e.message);}});el("caseid").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
+function materialNeeds(){
+ const rows=val('bom').trim();const needs=Object.create(null);
+ if(!rows)return needs;
+ for(const row of rows.split(/\n/)){
+   const match=row.trim().match(/^(.+?)\s+(\d+(?:[.,]\d+)?)$/);
+   if(!match||Number(match[2].replace(',','.'))<=0)throw Error('Укажите артикул и количество, например RAIL 30');
+   const sku=match[1];needs[sku]=(needs[sku]||0)+Number(match[2].replace(',','.'));
+ }
+ return needs;
+}
+const skills=()=>val("skills").split(",").map(x=>x.trim()).filter(Boolean);
+bind("available",()=>api.grid.availability(val("spaces"),skills(),Number(val("minutes"))));
+bind("match",async()=>{
+ const caseId=val("caseid"),b=new Date(),e=new Date(b.getTime()+86400000);
+ const result=await api.grid.readiness(caseId,materialNeeds(),skills(),Number(val("minutes")),b.toISOString(),e.toISOString(),true);
+ if(caseId!==val('caseid'))return false;
+ metrics(el('gridresult'),[['Кандидаты',(result.candidates||[]).filter(p=>p.status==='candidate').length],['Дефицит материалов, позиций',result.material_gaps?.length],['Транспорт',result.transport_gap?'Нужен':'Доступен']]);
+});
+bind("pay",async()=>{
+ const shard=val("shardid"),amount=Math.round(Number(val("amount"))*100),ticket=epoch;
+ if(!shard||!Number.isSafeInteger(amount)||amount<=0)throw Error('Выберите Shard и сумму в евро');
+ const reference=val('bankReference').trim();if(!reference||reference.length<3)throw Error('Укажите банковский идентификатор');
+ const key=JSON.stringify(['nvtsk.payment.v2',principal,reference.toLowerCase()]);
+ if(!globalThis.navigator?.locks)throw Error('Для безопасной регистрации платежа нужен браузер с Web Locks');
+ return navigator.locks.request(key,async()=>{
+ if(ticket!==epoch||shard!==val('shardid'))throw Error('Контекст изменился');
+ const pending=JSON.parse(localStorage.getItem(key)||'null')||{id:crypto.randomUUID(),amount,shard};
+ if(pending.amount!==amount||pending.shard!==shard)throw Error('Сначала повторите отправку прежней суммы: '+pending.amount+' центов');
+ localStorage.setItem(key,JSON.stringify(pending));
+ let receipt;try{receipt=await api.finance.payment(pending.id,shard,amount,reference);}catch(error){
+   if(error.code==='P0001'&&error.message==='Invalid payment')localStorage.removeItem(key);
+   throw error;
+ }
+ localStorage.removeItem(key);
+ if(ticket===epoch&&shard===val('shardid'))el("paymentid").value=receipt;
+ if(ticket===epoch&&shard===val("shardid"))await refreshFinance();
+ });
+});
+bind("confirm",async()=>{await api.finance.confirm(val("paymentid"));await refreshFinance();});
+const eur=cents=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(Number(cents)/100);
+function financeMetrics(d){return [['Бюджет',eur(d.budget_cents)],['Принятые работы',eur(d.accepted_labor_cents)],['Подтверждённые платежи',eur(d.paid_cents)],['К оплате',eur(d.outstanding_cents)],['Расходы',eur(d.expenses_cents)],['Расчётный остаток',eur(d.projected_contribution_cents)]];}
+async function refreshFinance(){
+ const ticket=epoch,c=val('caseid'),user=principal;if(!c)return;
+ const snap=await api.workspace.snapshot(val('spaces'));
+ if(ticket!==epoch||c!==val('caseid'))return;
+ const [rows,summary]=await Promise.all([api.finance.history(c),snap.role==='owner'?api.finance.summary(c):Promise.resolve(null)]);
+ if(ticket!==epoch||c!==val('caseid')||user!==principal)return;
+ el('financeEntry').hidden=snap.role!=='owner';
+ if(summary)metrics(el('financial'),financeMetrics(summary));else el('financial').replaceChildren();
+ const root=el('paymentHistory');root.replaceChildren();
+ if(!rows.length)root.textContent='Нет зарегистрированных платежей';
+ for(const p of rows){const card=document.createElement('article');card.className='finance-payment';const amount=document.createElement('strong');amount.textContent=eur(p.amount_cents);const state=document.createElement('span');state.className=p.confirmed_at?'finance-confirmed':'finance-pending';state.textContent=p.confirmed_at?'Подтверждён':'Ожидает подтверждения';const ref=document.createElement('small');ref.textContent=p.bank_reference||'Историческая запись';card.append(amount,state,ref);
+ if(!p.confirmed_at&&(snap.shards||[]).some(s=>s.id===p.shard_id&&s.member_id===user)){const button=document.createElement('button');button.textContent='Подтвердить получение';button.onclick=async()=>{button.disabled=true;try{if(ticket!==epoch||c!==val('caseid'))return;await api.finance.confirm(p.id);await refreshFinance();if(ticket===epoch)void dna.emit('payment');}catch(e){status(e.message);button.disabled=false;}};card.append(button);}root.append(card);}
+}
+bind('finance',refreshFinance);
+let dialogEpoch=0, channel=null, channelId=null, polling=null;
+function stopLive(){if(channel)raw.removeChannel(channel);channel=null;channelId=null;if(polling)clearInterval(polling);polling=null;}
+function live(){const d=val("dialogs");if(d===channelId)return;stopLive();if(!d)return;channelId=d;const refreshLive=()=>{if(channelId===d&&!document.hidden)messages().catch(e=>status(e.message));};channel=raw.channel("dialog:"+d,{config:{private:true}}).on("broadcast",{event:"changed"},refreshLive).subscribe();polling=setInterval(refreshLive,15000);}
+raw.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")stopLive();});
+async function messages(){const epoch=++dialogEpoch,d=val("dialogs"),w=val("spaces");el("messages").replaceChildren();if(!d)return;const rows=await api.chat.messages(d);if(epoch!==dialogEpoch||d!==val("dialogs")||w!==val("spaces"))return;for(const m of rows){const p=document.createElement("p");p.textContent=m.body;el("messages").append(p);}for(const m of rows){if(epoch!==dialogEpoch||d!==val('dialogs')||w!==val('spaces'))return;await api.chat.read(m.id);}const unread=await api.chat.unread();if(epoch===dialogEpoch&&d===val('dialogs')&&w===val('spaces'))el('unread').textContent=String(unread);}
+let dialogListRequest=0;
+function scopeValid(s){return !!s&&s.ticket===epoch&&s.actor===principal&&s.workspace===val('spaces')&&s.caseId===val('caseid')&&(!s.shardId||s.shardId===val('shardid'));}
+function clearContactScope(){contactScope=null;++dialogListRequest;el('dialogScopeLabel').textContent='';el('returnCase').hidden=el('allDialogs').hidden=el('contactRecipientLabel').hidden=true;el('contactRecipient').replaceChildren();}
+function setContactScope(kind){
+ const caseId=val('caseid'),shardId=kind==='shard'?val('shardid'):null;
+ if(!caseId||!principal||!workspaceRole||(kind==='shard'&&!visibleShards.some(s=>s.id===shardId&&s.case_id===caseId)))throw Error('Выберите доступный Case / Shard');
+ const next={ticket:epoch,actor:principal,workspace:val('spaces'),caseId,shardId};
+ const same=scopeValid(contactScope)&&contactScope.shardId===shardId;
+ if(!same){el('message').value='';stopLive();++dialogEpoch;el('messages').replaceChildren();el('dialogs').replaceChildren();}
+ contactScope=next;
+ el('context').value=kind==='shard'?'shard':'case';
+ el('dialogScopeLabel').textContent=(shardId?'Shard '+shardId.slice(0,8):'Case '+caseId.slice(0,8))+' · обсуждение работ';
+ el('returnCase').hidden=el('allDialogs').hidden=el('contactRecipientLabel').hidden=false;
+ const select=el('contactRecipient'),old=select.value;select.replaceChildren();
+ const choose=document.createElement('option');choose.value='';choose.textContent='Выберите участника';select.append(choose);
+ const shard=visibleShards.find(s=>s.id===shardId);
+ for(const person of visibleMembers){
+  if(person.id===principal)continue;
+  const allowed=['owner','manager'].includes(person.role)||visibleShards.some(s=>s.case_id===caseId&&s.member_id===person.id&&(!shardId||s.id===shardId));
+  if(!allowed)continue;
+  const o=document.createElement('option');o.value=person.id;o.textContent=person.nickname+' · '+person.role;select.append(o);
+ }
+ if(same&&Array.from(select.options).some(o=>o.value===old))select.value=old;
+ else if(shard&&shard.member_id!==principal&&Array.from(select.options).some(o=>o.value===shard.member_id))select.value=shard.member_id;
+ else if(select.options.length===2)select.selectedIndex=1;
+ mobile.openTool('island');
+ return next;
+}
+async function dialogs(preferred=null){
+ const ticket=epoch,w=val('spaces'),request=++dialogListRequest,scope=contactScope;
+ const valid=()=>ticket===epoch&&w===val('spaces')&&request===dialogListRequest&&scope===contactScope&&(!scope||scopeValid(scope));
+ const rows=await api.chat.dialogs();if(!valid())return false;
+ const old=val('dialogs');el('dialogs').replaceChildren();
+ for(const d of rows.filter(x=>x.workspace_id===w&&(!scope||(x.case_id===scope.caseId&&(scope.shardId?x.shard_id===scope.shardId:x.shard_id==null))))){
+  const o=document.createElement('option');o.value=d.id;o.textContent=d.shard_id?'Shard '+d.shard_id.slice(0,8):d.case_id?'Case '+d.case_id.slice(0,8):'Диалог';el('dialogs').append(o);
+ }
+ const wanted=preferred||old;if(Array.from(el('dialogs').options).some(o=>o.value===wanted))el('dialogs').value=wanted;
+ if(val('dialogs')!==old)el('message').value='';
+ live();await messages();return false;
+}
+bind('caseContact',async()=>{setContactScope('case');return dialogs();});
+bind('shardContact',async()=>{setContactScope('shard');return dialogs();});
+bind('caseTerms',async()=>{setContactScope('case');await deals();return false;});
+bind('returnCase',()=>{if(!scopeValid(contactScope))return false;mobile.openTool('caseid');return false;});
+bind('allDialogs',async()=>{clearContactScope();el('message').value='';return dialogs();});
+bind("newdialog",async()=>{
+ const ticket=epoch,w=val('spaces'),caseId=val('caseid'),scope=contactScope,shardId=scope?scope.shardId:val('context')==='shard'?val('shardid'):null,recipient=scope?val('contactRecipient'):val('member');
+ if(scope&&!scopeValid(scope))throw Error('Case изменился');
+ if(!caseId||!recipient||recipient===principal||(val('context')==='shard'&&!shardId))throw Error('Выберите объект и другого участника');
+ const valid=()=>ticket===epoch&&w===val('spaces')&&caseId===val('caseid')&&scope===contactScope&&(!scope||scopeValid(scope));
+ const id=await api.chat.create(w,[recipient],caseId,shardId);if(!valid())return false;
+ await dialogs(id);return false;
+});
+bind("dialogsrefresh",()=>dialogs());
+bind("sendmessage",async()=>{
+ const ticket=epoch,w=val('spaces'),d=val('dialogs'),body=val('message').trim();
+ if(!d||!body)throw Error('Выберите диалог и введите сообщение');
+ await api.chat.send(d,crypto.randomUUID(),body);
+ if(ticket!==epoch||w!==val('spaces')||d!==val('dialogs'))return false;
+ if(val('message').trim()===body)el('message').value='';await messages();return false;
+});
+el("dialogs").addEventListener("change",()=>{el('message').value='';live();messages().catch(e=>status(e.message));});
+for(const id of ['spaces','caseid','shardid'])el(id).addEventListener('change',()=>{
+ if(id==='spaces'||(contactScope&&!scopeValid(contactScope))){clearContactScope();stopLive();++dialogEpoch;el('dialogs').replaceChildren();el('messages').replaceChildren();el('message').value='';}
+});
+el("logout").addEventListener("click",()=>{clearContactScope();++dialogEpoch;el("dialogs").replaceChildren();el("messages").replaceChildren();el("message").value="";});
+let selectedDeal=null, dealEpoch=0;
+function clearDeal(){++dealEpoch;selectedDeal=null;el("dealDetails").textContent="";el("dealPropose").disabled=true;el("dealAccept").disabled=true;}
+function terms(){const amount=Math.round(Number(val("dealAmount"))*100),scope=val("dealScope").trim();if(!Number.isSafeInteger(amount)||amount<=0||!scope)throw Error("Укажите сумму и объём работ");return {mode:val("dealMode"),amount_cents:amount,scope};}
+async function readDeal(){clearDeal();const epoch=dealEpoch,id=val("dealList"),w=val("spaces");if(!id)return;const data=await api.deals.read(id);const session=await c.session();if(epoch!==dealEpoch||w!==val("spaces")||id!==val("dealList"))return;const a=data.agreement,versions=data.versions||[],v=versions.find(x=>x.version===a.current_version);if(!v)throw Error("Версия недоступна");selectedDeal={id,version:a.current_version};el("dealDetails").textContent=versions.map(x=>"Версия "+x.version+" · "+(x.terms.amount_cents/100).toFixed(2)+" € · "+x.terms.mode+"\n"+x.terms.scope+(x.accepted_at?" · Согласовано":"")).join("\n\n");el("dealMode").value=v.terms.mode;el("dealAmount").value=v.terms.amount_cents/100;el("dealScope").value=v.terms.scope;el("dealPropose").disabled=!!a.accepted_version;el("dealAccept").disabled=!!a.accepted_version||v.proposer===session.session?.user.id;}
+async function deals(){clearDeal();const w=val("spaces"),caseId=val("caseid"),epoch=dealEpoch;const {data,error}=await raw.rpc("list_agreements",{w});if(error)throw error;if(epoch!==dealEpoch||w!==val("spaces")||caseId!==val("caseid"))return;const old=val("dealList");el("dealList").replaceChildren();for(const a of data.filter(x=>x.case_id===caseId)){const o=document.createElement("option");o.value=a.id;o.textContent=a.kind+" · v"+a.current_version+(a.accepted_version?" · согласовано":" · переговоры");el("dealList").append(o);}if([...el("dealList").options].some(o=>o.value===old))el("dealList").value=old;await readDeal();}
+bind("dealCreate",async()=>{const ticket=epoch,w=val('spaces'),caseId=val('caseid'),scope=contactScope,recipient=scope?val('contactRecipient'):val('member');if(scope&&!scopeValid(scope))throw Error('Case изменился');if(!recipient||recipient===principal)throw Error('Выберите другого участника');const id=await api.deals.create(caseId,recipient,val('dealKind'),terms());if(ticket!==epoch||w!==val('spaces')||caseId!==val('caseid')||scope!==contactScope)return false;await deals();if(ticket!==epoch||w!==val('spaces')||caseId!==val('caseid')||scope!==contactScope)return false;el('dealList').value=id;await readDeal();return false;});
+bind("dealRefresh",deals);
+bind("dealPropose",async()=>{if(!selectedDeal)throw Error("Выберите сделку");await api.deals.propose(selectedDeal.id,selectedDeal.version,terms());await deals();});
+bind("dealAccept",async()=>{if(!selectedDeal)throw Error("Выберите сделку");if(!confirm("Подтвердить показанную версию условий?"))return false;await api.deals.accept(selectedDeal.id,selectedDeal.version);await refresh();await deals();});
+el("dealList").addEventListener("change",()=>readDeal().catch(e=>status(e.message)));
+for(const id of ["spaces","caseid"])el(id).addEventListener("change",()=>{clearDeal();el("dealList").replaceChildren();});
+el("logout").addEventListener("click",()=>{clearDeal();el("dealList").replaceChildren();});
+clearDeal();
+async function resourceRefresh(){if(!mayManage())return;const ticket=epoch,w=val("spaces"),c=val("caseid");const {data,error}=await raw.rpc("resource_snapshot",{w});if(error)throw error;if(ticket!==epoch||w!==val("spaces")||c!==val("caseid"))return;metrics(el('resourceView'),(data.inventory||[]).map(x=>[x.sku,Number(x.quantity)+' '+x.unit+' · в резерве '+Number(x.reserved)]));el("reservations").replaceChildren();for(const x of (data.reservations||[]).filter(x=>x.case_id===c&&x.status==="reserved")){const o=document.createElement("option");o.value=x.id;o.textContent=x.sku+" · "+x.quantity;el("reservations").append(o);}}
+async function timeRefresh(){const ticket=epoch,w=val("spaces"),s=val("shardid");const {data,error}=await raw.rpc("list_work_logs",{w});if(error)throw error;if(ticket!==epoch||w!==val("spaces")||s!==val("shardid"))return;const rows=data.filter(x=>x.shard_id===s);el("workLogs").replaceChildren();for(const x of rows.filter(x=>!x.confirmed)){const o=document.createElement("option");o.value=x.id;o.textContent=x.work_date+" · "+x.minutes+" мин";el("workLogs").append(o);}el("timeView").textContent="Подтверждено по Shard: "+(rows.filter(x=>x.confirmed).reduce((a,x)=>a+x.minutes,0)/60).toFixed(2)+" ч";}
+bind("stockAdd",async()=>{await api.resources.add(val("spaces"),val("sku"),val("unit"),Number(val("qty")));await resourceRefresh();});
+bind("reserve",async()=>{await api.resources.reserve(crypto.randomUUID(),val("caseid"),val("sku"),Number(val("qty")));await resourceRefresh();});
+bind("issue",async()=>{await api.resources.finish(val("reservations"),true);await resourceRefresh();});
+bind("cancelReserve",async()=>{await api.resources.finish(val("reservations"),false);await resourceRefresh();});
+bind("resourceRefresh",resourceRefresh);
+bind("logTime",async()=>{await api.time.log(crypto.randomUUID(),val("shardid"),val("workDate"),Number(val("workMinutes")));await timeRefresh();});
+bind("confirmTime",async()=>{await api.time.confirm(val("workLogs"));await timeRefresh();});
+bind("timeRefresh",timeRefresh);
+bind("dealForecast",async()=>{if(!selectedDeal)throw Error("Выберите согласованную сделку");const d=await api.deals.read(selectedDeal.id);const a=d.agreement,v=d.versions.find(x=>x.version===a.accepted_version);if(!v||a.case_id!==val("caseid"))throw Error("Нет согласованной сделки для Case");const {data,error}=await raw.rpc("list_work_logs",{w:val("spaces")});if(error)throw error;const hours=data.filter(x=>x.shard_id===val("shardid")&&x.confirmed).reduce((n,x)=>n+x.minutes,0)/60;el("forecastView").textContent=v.terms.mode==="hourly"?"Расчёт по подтверждённым часам выбранного Shard: "+(hours*v.terms.amount_cents/100).toFixed(2)+" € (не платёж)": "Согласованная сумма / ставка: "+(v.terms.amount_cents/100).toFixed(2)+" €; "+hours.toFixed(2)+" ч. Для сдельного расчёта нужен подтверждённый объём.";});
+for(const id of ["spaces","caseid","shardid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{for(const k of ["resourceView","timeView","forecastView","reservations","workLogs"])el(k).replaceChildren();});
+function renderActions(result,w,caseId){const root=el("adaptiveActions");root.replaceChildren();const focus=id=>{mobile.openTool(id);el(id).scrollIntoView({block:"center"});el(id).focus();};for(const action of planActions(result)){const b=document.createElement("button");b.textContent=action.label+(action.member?" · "+action.member.slice(0,8):"");b.onclick=async()=>{try{if(w!==val("spaces")||caseId!==val("caseid"))throw Error("Case изменился");await confirmAction(action,{workspace:w,caseId},{material:a=>{el("sku").value=a.detail.sku;el("qty").value=a.detail.missing;focus("sku");},transport:()=>focus("resourceRefresh"),candidate:a=>{el("member").value=a.member;if(val("member")!==a.member)throw Error("Участник недоступен");el("context").value="case";focus("newdialog");},skills:()=>focus("skills"),schedule:()=>focus("requiredMinutes"),deal:()=>focus("dealScope"),finance:()=>focus("finance")},a=>window.confirm(a.label+"?"));}catch(e){status(e.message);}};root.append(b);}}
+let adaptiveEpoch=0,adaptiveBusy=false;
+async function adaptiveRefresh(){if(!mayManage())return;const w=val("spaces"),caseId=val("caseid"),epoch=++adaptiveEpoch;if(!w||!caseId)return;const requiredMinutes=Number(val("requiredMinutes"));if(!val("requiredMinutes")||!Number.isInteger(requiredMinutes)||requiredMinutes<0){el("adaptiveView").textContent="Укажите требуемые минуты";return;}const b=new Date(),e=new Date(b.getTime()+86400000);const [grid,logs,agreements,snap]=await Promise.all([api.grid.readiness(caseId,materialNeeds(),skills(),requiredMinutes,b.toISOString(),e.toISOString(),el("needsTransport").checked),api.time.list(w),api.deals.list(w),api.workspace.snapshot(w)]);if(epoch!==adaptiveEpoch||w!==val("spaces")||caseId!==val("caseid"))return;const shardIds=new Set((snap.shards||[]).filter(x=>x.case_id===caseId).map(x=>x.id));const result=assessCase({grid,logs:logs.filter(x=>shardIds.has(x.shard_id)).map(x=>({...x,case_id:caseId})),agreements,caseId,requiredMinutes});const titles={materials:'Материалы',transport:'Транспорт',competence:'Бригада',time:'Сроки',deal:'Договор',finance:'Финансы'};
+const labels={clear:'Подтверждено',candidate:'Есть кандидат',gap:'Есть препятствие',unknown:'Требует проверки'};
+metrics(el('adaptiveView'),[['Готовность Case',({ready:'Готов',gaps:'Есть препятствия',unverified:'Требует проверки'})[result.status]],...result.checks.map(x=>[titles[x.key],labels[x.status]])]);renderActions(result,w,caseId);}
+bind("adaptiveRefresh",async()=>{await dna.emit("availability");return false;});
+async function adaptiveTick(){const ticket=epoch;if(adaptiveBusy||document.hidden||el("workspace").hidden||!val("caseid"))return;adaptiveBusy=true;try{await adaptiveRefresh();}catch(e){if(ticket===epoch)el("adaptiveView").textContent="Оценка временно недоступна";}finally{adaptiveBusy=false;}}
+
+for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{++adaptiveEpoch;el("adaptiveView").textContent="";el("adaptiveActions").replaceChildren();if(id==="caseid")void dna.emit("availability");});
+
+async function learnRPC(name,args){const {data,error}=await raw.rpc(name,args);if(error)throw error;return data;}
+async function learnRefresh(){if(!mayManage())return;const ticket=epoch,w=val("spaces"),c=val("caseid"),t=val("learnType").trim(),u=Number(val("learnUnits"));const h=await learnRPC("learning_history",{w});if(ticket!==epoch||w!==val("spaces")||c!==val("caseid")||t!==val("learnType").trim())return;el("learnForecast").replaceChildren();for(const f of h.forecasts.filter(x=>x.case_id===c&&!x.result)){const o=document.createElement("option");o.value=f.id;o.textContent=f.work_type+" · "+f.predicted_minutes+" мин";el("learnForecast").append(o);}const unique=new Map();for(const f of h.forecasts.filter(x=>x.result&&x.work_type===t&&x.team_id===val("teamSelect")).sort((a,b)=>a.created_at.localeCompare(b.created_at))){if(!unique.has(f.case_id))unique.set(f.case_id,{caseId:f.case_id,teamId:val("teamSelect"),workType:t,confirmed:true,units:Number(f.result.actual_units),actualMinutes:Number(f.result.actual_minutes),predictedMinutes:Number(f.predicted_minutes),actions:h.feedback.filter(x=>x.case_id===f.case_id).map(x=>({id:x.id,outcome:x.outcome}))});}const model=learn([...unique.values()],{teamId:val("teamSelect"),workType:t});const predicted=u>0?predict(model,u):null;
+metrics(el('learnView'),[['Подтверждённые Case',model.cases],['Прогноз, чел.-ч',predicted?.minutes!=null?(predicted.minutes/60).toFixed(1):'Недостаточно данных'],['Средняя ошибка, мин',model.forecast.meanAbsoluteErrorMinutes?.toFixed(0)]]);}
+bind("learnRefresh",learnRefresh);
+bind("saveForecast",async()=>{const cId=val("caseid"),assignment=await learnRPC("case_team",{c:cId});if(!assignment)throw Error("Назначьте бригаду на Case");await learnRPC("team_forecast",{c:cId,t:assignment.team_id,k:val("learnType"),u:Number(val("learnUnits")),m:Number(val("learnMinutes"))});await learnRefresh();});
+bind("saveResult",async()=>{if(!window.confirm("Подтвердить фактический объём?"))return false;await learnRPC("learning_confirm_result",{f:val("learnForecast"),u:Number(val("learnUnits"))});await learnRefresh();});
+bind("saveFeedback",async()=>{await learnRPC("learning_record_feedback",{c:val("caseid"),k:val("feedbackKind"),o:val("feedbackOutcome")});await learnRefresh();});
+for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{el("learnView").textContent="";el("learnForecast").replaceChildren();});
+let teamRows=[];
+async function teamRefresh(){const ticket=epoch,w=val("spaces"),c=val("caseid");const rows=await learnRPC("team_list",{w});if(ticket!==epoch||w!==val("spaces")||c!==val("caseid"))return;teamRows=rows;const old=val("teamSelect");el("teamSelect").replaceChildren();for(const t of rows){const o=document.createElement("option");o.value=t.id;o.textContent=t.name;el("teamSelect").append(o);}if(rows.some(t=>t.id===old))el("teamSelect").value=old;await teamPassport();}
+async function teamPassport(){const ticket=epoch,w=val("spaces"),c=val("caseid"),t=teamRows.find(x=>x.id===val("teamSelect"));if(!t)return;const assignment=c?await learnRPC("case_team",{c}):null;if(ticket!==epoch||w!==val("spaces")||c!==val("caseid")||t.id!==val("teamSelect"))return;metrics(el('teamPassport'),[['Бригада',t.name],['Участников',t.members.length],['Назначена на Case',assignment?.team_id===t.id?'Да':'Нет'],...['HAND','HEAD','MASTER'].map(k=>[k,(t.merit[k]??0)+' Merit'])]);}
+bind("teamCreate",async()=>{await learnRPC("team_create",{w:val("spaces"),n:val("teamName")});await teamRefresh();});
+bind("teamRefresh",teamRefresh);
+for(const [id,active] of [["teamJoin",true],["teamLeave",false]])bind(id,async()=>{await learnRPC("team_membership",{t:val("teamSelect"),u:val("member"),active});await teamRefresh();});
+bind("teamAssign",async()=>{if(!confirm("Зафиксировать состав бригады для Case?"))return false;await learnRPC("assign_case_team",{c:val("caseid"),t:val("teamSelect")});await teamPassport();});
+el("teamSelect").addEventListener("change",()=>teamPassport().catch(e=>status(e.message)));
+for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>{teamRows=[];el("teamSelect").replaceChildren();el("teamPassport").textContent="";});
+bind("teamMatch",async()=>{const ticket=epoch,w=val("spaces"),caseId=val("caseid"),t=val("learnType").trim(),units=Number(val("learnUnits")),requiredMinutes=Number(val("requiredMinutes")),requiredSkills=val("skills").split(",").map(x=>x.trim()).filter(Boolean);if(!w||!caseId||!t||!(units>0)||!val("requiredMinutes")||!Number.isInteger(requiredMinutes)||requiredMinutes<0)throw Error("Заполните требования Case");const b=new Date(),e=new Date(b.getTime()+86400000);const [teams,h,grid]=await Promise.all([learnRPC("team_list",{w}),learnRPC("learning_history",{w}),api.grid.readiness(caseId,materialNeeds(),requiredSkills,requiredMinutes,b.toISOString(),e.toISOString(),el("needsTransport").checked)]);if(ticket!==epoch||w!==val("spaces")||caseId!==val("caseid"))return;const models={};for(const team of teams){const unique=new Map();for(const f of h.forecasts.filter(x=>x.team_id===team.id&&x.work_type===t&&x.result).sort((a,b)=>a.created_at.localeCompare(b.created_at))){if(!unique.has(f.case_id))unique.set(f.case_id,{caseId:f.case_id,teamId:team.id,workType:t,confirmed:true,units:Number(f.result.actual_units),actualMinutes:Number(f.result.actual_minutes),predictedMinutes:Number(f.predicted_minutes)});}models[team.id]=learn([...unique.values()],{teamId:team.id,workType:t});}const results=matchTeams({teams,candidates:grid.candidates,requiredSkills,requiredMinutes,grid,models,units,budgetCents:grid.finance?Number(grid.finance.budget_cents):null,rateCents:val("teamRate")?Math.round(Number(val("teamRate"))*100):null});const root=el("teamMatches");root.replaceChildren();for(const item of results){const card=document.createElement('section');metrics(card,[['Бригада',item.name],['Доступно, чел.-ч',(item.availableMinutes/60).toFixed(1)],['Препятствия',item.gaps.length],['Требуют проверки',item.unverified.length]]);root.append(card);}});
+for(const id of ["spaces","caseid","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>el("teamMatches").replaceChildren());
+async function companyRefresh(){if(!mayManage())return;const ticket=epoch,w=val("spaces");const d=await learnRPC("company_dna",{w});if(ticket!==epoch||w!==val("spaces"))return;const totals=d.finance?.reduce((a,f)=>{for(const k of ["budget_cents","accepted_labor_cents","paid_cents","outstanding_cents","expenses_cents","projected_contribution_cents"])a[k]=(a[k]||0)+Number(f[k]||0);return a;},{});metrics(el('companyView'),[['Компания',d.name],['Бригад',d.teams.length],['Участников',d.member_count],['Case',d.case_count],['Подтверждённые часы',d.confirmed_hours],...['HAND','HEAD','MASTER'].map(k=>[k,(d.merit[k]??0)+' Merit']),...(totals&&d.finance.length?financeMetrics(totals):[])]);}
+bind('companyRefresh',companyRefresh);
+for(const id of ["spaces","logout"])el(id).addEventListener(id==="logout"?"click":"change",()=>el("companyView").textContent="");
+for(const id of ['spaces','caseid','shardid'])el(id).addEventListener('change',()=>{for(const name of ['financial','forecastView','gridresult','paymentid','paymentHistory','bankReference']){const node=el(name);node.replaceChildren();if('value' in node)node.value='';}});
+for(const id of ['shardid','caseid'])el(id).addEventListener('change',()=>{el('evidence').value='';el('shardReturnReason').value='';showEvidence();});
+raw.auth.onAuthStateChange((_event,session)=>{if(principal && session?.user.id!==principal){detach();el('workspace').hidden=true;stopLive();location.reload();}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+fetch(cloudUrl+'/auth/v1/settings',{headers:{apikey:cloudKey}}).then(r=>r.ok?r.json():null).then(settings=>{el('google').hidden=settings?.external?.google!==true;}).catch(()=>{});
+try{await load();status("");}catch(e){status(e.message||String(e));}finally{el("credentials").setAttribute("aria-busy","false");el("login").disabled=false;el("signup").disabled=false;}
+</script></html>

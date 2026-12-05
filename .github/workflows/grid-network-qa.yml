@@ -1,0 +1,92 @@
+name: Grid network isolated QA
+on:
+  push:
+    branches: [feature/grid-workspace-split]
+  workflow_dispatch:
+concurrency:
+  group: grid-network-qa-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node silver-command-05/tests/grid-participation.test.mjs
+      - run: node silver-command-05/tests/grid-network-api.test.mjs
+      - run: node silver-command-05/tests/grid-network-map.test.mjs
+      - run: node silver-command-05/system-engine.test.cjs
+      - run: node silver-command-05/tests/adaptive-learning.test.mjs
+      - run: node silver-command-05/tests/p1-regression.test.mjs
+      - run: node silver-command-05/tests/account-switch.test.mjs
+      - run: node silver-command-05/tests/dna-events.test.mjs
+      - run: node silver-command-05/tests/rpc-contract.test.mjs
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require versioned database schema
+        run: |
+          test -d supabase/migrations
+          test -n "$(find supabase/migrations -name '*.sql' -print -quit)"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.109.0
+      - name: Initialize local environment
+        run: |
+          if [ ! -f supabase/config.toml ]; then supabase init; fi
+          python - <<'PYCONFIG'
+          import os, pathlib, re, socket
+          config = pathlib.Path("supabase/config.toml")
+          text = re.sub(r'(?m)^project_id = ".*"$', 'project_id = "pilot-'+os.environ["GITHUB_RUN_ID"]+'-'+os.environ["GITHUB_RUN_ATTEMPT"]+'"', config.read_text())
+          sockets = []
+          def local_port(match):
+              sock = socket.socket()
+              sock.bind(("127.0.0.1", 0))
+              sockets.append(sock)
+              return match[1]+str(sock.getsockname()[1])
+          text = re.sub(r'(?m)^((?:port|shadow_port|inspector_port) = )\d+', local_port, text)
+          config.write_text(text)
+          PYCONFIG
+          supabase start --exclude studio,meta,analytics,vector,imgproxy,edge-runtime
+          supabase db reset --local --no-seed
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run isolated pilot through Auth, RPC and private Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          config="$(mktemp)"
+          trap 'rm -f "$config"' EXIT
+          supabase status -o env > "$config"
+          set -a
+          source "$config"
+          set +a
+          fixture_dir="$(mktemp -d)"
+          trap 'rm -f "$config" "$fixture_dir/session.json"; rmdir "$fixture_dir"' EXIT
+          export PILOT_FIXTURE="$fixture_dir/session.json"
+          node silver-command-05/tests/local-pilot.mjs
+          python -m pip install --quiet playwright==1.55.0
+          python silver-command-05/tests/pilot-browser.py
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f silver-command-05/research/grid-network-schema-draft.sql -f silver-command-05/research/grid-network-rpc-candidate.sql
+          node silver-command-05/tests/grid-network-real.test.mjs
+          python silver-command-05/tests/grid-network-browser.py
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f silver-command-05/research/shard-review-candidate.sql
+          node silver-command-05/tests/shard-review-real.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-pilot
+          path: /tmp/nvtsk-pilot
+          retention-days: 7
+      - name: Stop local services
+        if: always()
+        run: if command -v supabase >/dev/null; then supabase stop --no-backup; fi
