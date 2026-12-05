@@ -1,23 +1,72 @@
 import {renderNetworkMap,regions} from './grid-network-map.mjs';
 // Network panel enabled only when an authenticated server returns a valid snapshot.
-export function setupGridNetwork(el,api,context){
+export function setupGridNetwork(el,api,context,hooks={}){
  const network=document.createElement('section');network.id='gridNetwork';network.hidden=true;
  const activity=document.createElement('section');activity.id='gridActivity';activity.hidden=true;
  el('atlas').append(network);el('silverHome').append(activity);
  const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
  const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
  let generation=0;
+ const create=document.createElement('section');create.id='gridCaseCreate';create.hidden=true;create.dataset.enabled='false';el('silverHome').after(create);
  function busy(value){for(const root of [network,activity,liveMap])root.setAttribute('aria-busy',String(value));}
  busy(false);
  const node=(parent,tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;parent.append(n);return n;};
  const button=(parent,label,fn)=>{const b=node(parent,'button',label);b.type='button';b.onclick=fn;return b;};
- function clear(){generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
+ const form=node(create,'form');node(form,'small','ШАГ 1 · ЛИЧНЫЙ CASE');node(form,'h2','Новый проект');node(form,'p','Сначала сохраните Case. Публикация в Grid — отдельный шаг.');
+ function field(label,tag='input',type='text'){const wrap=node(form,'label',label);const input=node(wrap,tag);if(tag==='input')input.type=type;return input;}
+ const draftTitle=field('Название проекта');draftTitle.required=true;draftTitle.maxLength=160;draftTitle.placeholder='Например: PV · 30 модулей';
+ const draftRegion=field('Город / район');draftRegion.maxLength=120;draftRegion.placeholder='Stockach';
+ const draftDescription=field('Объём работ','textarea');draftDescription.maxLength=2000;draftDescription.rows=3;
+ const draftDate=field('Начало работ','input','date');
+ const draftBudget=field('Бюджет, €');draftBudget.required=true;draftBudget.inputMode='decimal';draftBudget.placeholder='1500,00';
+ node(form,'p','Бюджет остаётся в вашем Workspace. В Grid проект пока не виден.');
+ const draftStatus=node(form,'p','');draftStatus.setAttribute('role','status');
+ const saveDraft=node(form,'button','Сохранить Case');saveDraft.type='submit';saveDraft.className='silver-primary';
+ const draftFields=[draftTitle,draftRegion,draftDescription,draftDate,draftBudget];
+ let draftScope=null,inflight=false;
+ function resetDraft(){for(const f of draftFields){f.value='';f.disabled=false;}draftStatus.textContent='';saveDraft.disabled=false;saveDraft.textContent='Сохранить Case';}
+ function scope(){const key=context(),workspace=el('spaces').value;if(!key||!workspace)return null;return {key,workspace,actor:JSON.parse(key)[1]};}
+ function storageKey(s){return JSON.stringify(['nvtsk.case.create.v1',s.actor,s.workspace]);}
+ function pending(s){const raw=localStorage.getItem(storageKey(s));return raw?JSON.parse(raw):null;}
+ function restore(p){draftTitle.value=p.title;draftRegion.value=p.region;draftDescription.value=p.description;draftDate.value=p.starts_on;draftBudget.value=(p.budget_cents/100).toFixed(2);for(const f of draftFields)f.disabled=true;saveDraft.textContent='Повторить сохранение';draftStatus.textContent='Есть незавершённое сохранение. Повтор безопасен.';}
+ function syncDraft(data){const s=scope();const allowed=!!s&&Array.isArray(data.owned_workspaces)&&data.owned_workspaces.includes(s.workspace);
+  create.dataset.enabled=String(allowed);
+  if(!allowed){create.hidden=true;draftScope=null;resetDraft();return;}
+  if(draftScope!==s.key+':'+s.workspace){draftScope=s.key+':'+s.workspace;resetDraft();try{const p=pending(s);if(p)restore(p);}catch{draftStatus.textContent='Не удалось прочитать сохранённый черновик.';saveDraft.disabled=true;}}
+ }
+ form.addEventListener('submit',async e=>{e.preventDefault();const s=scope();if(!s||create.dataset.enabled!=='true'||inflight)return;
+  const valid=()=>context()===s.key&&el('spaces').value===s.workspace;
+  inflight=true;saveDraft.disabled=true;let committed=false;
+  try{
+   let p=pending(s);
+   if(!p){
+    const money=draftBudget.value.trim().match(/^(\d{1,9})(?:[,.](\d{1,2}))?$/);
+    if(!money||!draftTitle.value.trim())throw Error('Введите название и положительный бюджет в евро');
+    const cents=Number(money[1])*100+Number((money[2]||'').padEnd(2,'0'));
+    if(!Number.isSafeInteger(cents)||cents<=0)throw Error('Бюджет должен быть больше нуля');
+    p={case_id:crypto.randomUUID(),actor:s.actor,workspace:s.workspace,title:draftTitle.value.trim(),region:draftRegion.value.trim(),description:draftDescription.value,starts_on:draftDate.value,budget_cents:cents};
+    localStorage.setItem(storageKey(s),JSON.stringify(p));
+   }
+   if(!valid())return;
+   restore(p);saveDraft.disabled=true;draftStatus.textContent='Сохраняем…';
+   const id=await api.createCase(p);if(id!==p.case_id)throw Error('Сохранение не подтверждено');
+   committed=true;localStorage.removeItem(storageKey(s));
+   if(!valid())return;
+   resetDraft();draftStatus.textContent='Case сохранён. Можно настроить публикацию.';
+   await hooks.refreshCases?.();if(!valid())return;await refresh();if(!valid())return;
+   hooks.goHome?.();const editor=el('gridPublicationEditor');const choice=el('gridPublicationCase');
+   if(editor&&choice){editor.open=true;choice.value=id;choice.dispatchEvent(new Event('change'));editor.scrollIntoView({block:'start'});}
+  }catch(err){if(valid()){draftStatus.textContent=committed?'Case сохранён. Обновите Workspace.':(err.message||'Не удалось сохранить Case');}}
+  finally{inflight=false;if(valid())saveDraft.disabled=false;}
+ });
+ function clear(){create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
  async function refresh(){
   const key=context();if(!key){clear();return;}
   const current=++generation;busy(true);
   let data;try{data=await api.snapshot();}catch(e){if(current===generation){clear();console.warn('Grid network unavailable',e.code||e.message);}return;}
   if(current!==generation||key!==context())return;
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
+  syncDraft(data);
   network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=liveMap.hidden=false;demo.hidden=true;if(demoLabel)demoLabel.hidden=true;el('silverGridHint').textContent='Открытые проекты · выбирайте позицию на карте или в списке.';
   for(const b of el('caseLinks').querySelectorAll('[data-case-id]')){const c=(data.owned_cases||[]).find(c=>c.id===b.dataset.caseId);if(c?.title)b.textContent=c.title;}
   const openers=new Map();
@@ -48,9 +97,9 @@ export function setupGridNetwork(el,api,context){
   node(activity,'h2','Моя активность в Grid');
   const counts=node(activity,'div');counts.className='silver-activity-counts';for(const [label,n] of [['Просмотры',data.recent.length],['Заявки',data.applications.filter(x=>x.status==='pending').length],['Участие',data.applications.filter(x=>x.status==='approved').length]]){const tile=node(counts,'div');node(tile,'strong',String(n));node(tile,'small',label);}
   if(Array.isArray(data.owned_cases)&&data.owned_cases.length){
-   const editor=node(activity,'details');node(editor,'summary','Мои публикации · создать / изменить');
+   const editor=node(activity,'details');editor.id='gridPublicationEditor';node(editor,'summary','Мои публикации · создать / изменить');
    const field=(root,label,tag='input',type='text')=>{const wrap=node(root,'label',label);const input=node(wrap,tag);if(tag==='input')input.type=type;return input;};
-   const choice=field(editor,'Рабочий Case','select');
+   const choice=field(editor,'Рабочий Case','select');choice.id='gridPublicationCase';
    for(const c of data.owned_cases){const o=node(choice,'option',c.title||c.label);o.value=c.id;}
    const title=field(editor,'Название проекта');title.maxLength=160;title.required=true;
    const region=field(editor,'Город / район');region.maxLength=120;const cities=node(editor,'datalist');cities.id='gridSupportedCities';region.setAttribute('list',cities.id);for(const r of regions)for(const [city] of r.places){const o=node(cities,'option');o.value=city;}node(editor,'small','Для точки на карте выберите город из списка. Другие города доступны в ленте.');
@@ -66,7 +115,7 @@ export function setupGridNetwork(el,api,context){
    function fill(){const c=data.owned_cases.find(x=>x.id===choice.value);if(!c)return;
     title.value=c.title||'';region.value=c.region||'';description.value=c.description||'';date.value=c.starts_on||'';state.value=c.status||'draft';visible.checked=c.visible===true;roles.replaceChildren();roleRows.length=0;
     for(const r of c.roles||[])addRole(r.name,r.capacity,true);
-    add.hidden=!!c.listing;if(!c.listing)addRole();
+    add.hidden=!!c.roles?.length;if(!c.roles?.length)addRole();
     visible.disabled=state.value==='draft';
    }
    state.onchange=()=>{visible.disabled=state.value==='draft';if(visible.disabled)visible.checked=false;};

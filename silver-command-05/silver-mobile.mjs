@@ -25,11 +25,15 @@ export function enhanceSilver(el,mobile){
   activeTab=tab;original(tab);
   home.hidden=tab!=='workspace';management.hidden=tab!=='profile';
   for(const p of workspacePanels)p.hidden=true;
-  profile.hidden=true;toolbar.hidden=true;
+  profile.hidden=true;toolbar.hidden=true;if(el('gridCaseCreate'))el('gridCaseCreate').hidden=true;
   messages.setAttribute('aria-pressed',String(tab==='messages'));
   if(tab==='grid')mobile.feed(false);
  }
  function openTool(id){
+  const create=el('gridCaseCreate');if(create)create.hidden=true;
+  if(id==='budget'&&create?.dataset.enabled==='true'){
+   returnTab='workspace';activeTab='workspace';original('workspace');home.hidden=management.hidden=profile.hidden=true;for(const p of workspacePanels)p.hidden=true;toolbar.hidden=false;toolTitle.textContent='Создать Case';toolScope.textContent=el('spaces').selectedOptions[0]?.textContent||'Личное пространство';messages.setAttribute('aria-pressed','false');create.hidden=false;window.scrollTo(0,0);return;
+  }
   const n=el(id);if(!n)return;
   const panel=workspacePanels.find(p=>p.contains(n)||p===n);
   const tab=panel?'workspace':profile.contains(n)||n===profile?'profile':island.contains(n)||n===island?'messages':null;

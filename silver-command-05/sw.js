@@ -1,4 +1,4 @@
-const CACHE="nvtsk-05-grid-workspace-candidate-3";
+const CACHE="nvtsk-05-grid-workspace-candidate-4";
 const CORE=[
  "./grid-network-ui.mjs","./grid-network-api.mjs","./grid-network-map.mjs","./silver-mobile.mjs","./silver-mobile.css","./cloud.html","./cloud-mobile.css","./cloud-mobile.mjs","./cloud-client.js","./unified-api.mjs",
  "./dna-events.mjs","./offline-auth.mjs","./offline-engine.mjs","./media-engine.mjs","./vendor/supabase-2.119.2.js",

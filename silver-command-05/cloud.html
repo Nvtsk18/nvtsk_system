@@ -41,7 +41,7 @@ const mayManage=()=>['owner','manager'].includes(workspaceRole);
 let refreshSequence=0;let queue=null, epoch=0, dnaChannel=null, dnaPoll=null;
 const dna=dnaEvents({context:()=>principal&&val('spaces')?JSON.stringify([epoch,principal,val('spaces'),val('caseid'),val('shardid')]):null,readers:{profile:refresh,team:teamRefresh,company:companyRefresh,finance:refreshFinance,time:timeRefresh,resource:resourceRefresh,learning:learnRefresh,adaptive:adaptiveRefresh},onError:(name,e)=>console.warn('DNA refresh',name,e.message)});
 const mutationKinds={pay:'payment',confirm:'payment',confirmTime:'time',logTime:'time',stockAdd:'resource',reserve:'resource',issue:'resource',cancelReserve:'resource',teamCreate:'team',teamJoin:'team',teamLeave:'team',teamAssign:'team',saveForecast:'learning',saveResult:'learning',saveFeedback:'learning',dealAccept:'deal',dealPropose:'deal',available:'availability'};
-const network=setupGridNetwork(el,api.network,()=>principal?JSON.stringify([epoch,principal]):null);
+const network=setupGridNetwork(el,api.network,()=>principal?JSON.stringify([epoch,principal]):null,{refreshCases:refresh,goHome:()=>mobile.show('workspace')});
 el('cloudNav').addEventListener('click',()=>void network.refresh());
 function detach() {
   network.clear();
