@@ -54,3 +54,5 @@ body>main{padding-inline:12px}section{padding:14px;border-radius:20px;background
 #gridCaseCreate button.silver-primary{background:linear-gradient(135deg,#e1e8f0,#9eaaba);color:#141b25;font-weight:700;min-height:50px}
 
 .case-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:5px;margin:8px 0}.case-shortcuts button{min-width:0;overflow-wrap:anywhere;font-size:.8rem;min-height:44px}#caseDocumentList article{display:grid;gap:6px;overflow-wrap:anywhere}#caseDocumentList small{color:#b5bec9}#caseDocumentsPanel[hidden],#contactRecipientLabel[hidden]{display:none!important}
+
+#shardReturnLabel[hidden],#shardReviewNote[hidden],#shardReturn[hidden]{display:none!important}#shardReviewNote{padding:8px;border:1px solid #8b7551;border-radius:8px;overflow-wrap:anywhere}#shardReturn{border-color:#a58c60;background:#352e26;color:#e8d8ba}

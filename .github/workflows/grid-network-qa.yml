@@ -79,6 +79,8 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f silver-command-05/research/grid-network-schema-draft.sql -f silver-command-05/research/grid-network-rpc-candidate.sql
           node silver-command-05/tests/grid-network-real.test.mjs
           python silver-command-05/tests/grid-network-browser.py
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f silver-command-05/research/shard-review-candidate.sql
+          node silver-command-05/tests/shard-review-real.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
