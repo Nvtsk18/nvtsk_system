@@ -48,8 +48,13 @@ with sync_playwright() as pw:
     def login(role):
         page.locator("#email").fill(fixture[role])
         page.locator("#password").fill(fixture["password"])
-        page.locator("#login").click()
-        expect(page.locator("#workspace")).to_be_visible()
+        try:
+            expect(page.locator("#credentials")).to_have_attribute("aria-busy", "false", timeout=20000)
+            page.locator("#login").click()
+            expect(page.locator("#workspace")).to_be_visible(timeout=20000)
+        except Exception:
+            print("Login diagnostic:", page.locator("#status").text_content(), "JavaScript errors:", errors, flush=True)
+            raise
     def logout():
         tab("profile")
         page.locator("#logout").click()
