@@ -1,4 +1,4 @@
-const CACHE="nvtsk-05-case-actions-candidate-6";
+const CACHE="nvtsk-05-case-intake-candidate-7";
 const CORE=[
  "./grid-participation.mjs","./grid-network-ui.mjs","./grid-network-api.mjs","./grid-network-map.mjs","./silver-mobile.mjs","./silver-mobile.css","./cloud.html","./cloud-mobile.css","./cloud-mobile.mjs","./cloud-client.js","./unified-api.mjs",
  "./dna-events.mjs","./offline-auth.mjs","./offline-engine.mjs","./media-engine.mjs","./vendor/supabase-2.119.2.js",

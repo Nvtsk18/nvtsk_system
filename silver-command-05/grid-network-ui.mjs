@@ -7,6 +7,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
  el('atlas').append(network);el('silverHome').append(activity);
  const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
  const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
+ let publicationDraft=null,publicationSelection=null;
  let generation=0, activePreview=null, activeId=null, previewExpanded=false, previewFocus=null,activeRepresentation=null;
  const style=document.createElement('style');
  style.textContent=`
@@ -87,7 +88,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
   }catch(err){if(valid()){draftStatus.textContent=committed?'Case сохранён. Обновите Workspace.':(err.message||'Не удалось сохранить Case');}}
   finally{inflight=false;if(valid())saveDraft.disabled=false;}
  });
- function clear(){closePreview(false);create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
+ function clear(){publicationDraft=null;publicationSelection=null;closePreview(false);create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
  async function refresh(){
   const key=context();if(!key){clear();return;}
   const current=++generation;busy(true);
@@ -103,9 +104,22 @@ export function setupGridNetwork(el,api,context,hooks={}){
   const workError=node(activity,'p','');workError.setAttribute('role','status');
   const report=t=>{error.textContent=t;workError.textContent=t;const status=activePreview?.detail.querySelector('[role="status"]');if(status)status.textContent=t;};
   const labels={draft:'Черновик',open:'Идёт набор',late_registration:'Поздняя регистрация',paused:'Пауза',in_progress:'В работе',closed:'Закрыт'};
-  async function action(b,fn){if(key!==context()||current!==generation)return;b.disabled=true;report('');try{await fn();if(key===context()&&current===generation)await refresh();}catch(e){if(key===context()&&current===generation)report(e.message||'Не удалось выполнить действие');}finally{b.disabled=false;}}
+  async function action(b,fn){if(b.disabled||key!==context()||current!==generation)return;b.disabled=true;report('');try{const result=await fn();if(result!==false&&key===context()&&current===generation)await refresh();}catch(e){if(key===context()&&current===generation)report(e.message||'Не удалось выполнить действие');}finally{b.disabled=false;}}
   const appLabels={pending:'Ожидает подтверждения',approved:'Участие подтверждено',declined:'Отклонена'};
-  function editPublication(caseId){hooks.goHome?.();const editor=el('gridPublicationEditor'),choice=el('gridPublicationCase');if(!editor||!choice||!Array.from(choice.options).some(o=>o.value===caseId))return;editor.open=true;choice.value=caseId;choice.dispatchEvent(new Event('change'));editor.scrollIntoView({block:'start'});}
+  function editPublication(caseId){if(key!==context()||current!==generation)return;hooks.goHome?.();const editor=el('gridPublicationEditor'),choice=el('gridPublicationCase');if(!editor||!choice||!Array.from(choice.options).some(o=>o.value===caseId))return;editor.open=true;choice.value=caseId;choice.dispatchEvent(new Event('change'));editor.scrollIntoView({block:'start'});}
+  function renderIncoming(root,x,compact=false){
+   const c=node(root,compact?'div':'article');c.className='case-role-card';c.dataset.applicationId=x.id;
+   node(c,'p',(compact?'':x.title+' · ')+x.role+' · '+x.representative_label);node(c,'small',appLabels[x.status]||x.status);
+   if(x.status==='pending'){
+    const listing=data.listings.find(l=>l.id===x.listing),role=listing?.roles?.find(r=>r.id===x.role_id);
+    const canApprove=!!listing&&['open','late_registration'].includes(listing.status)&&role?.remaining>0;
+    const buttons=node(c,'div');buttons.className='case-publication-actions';
+    const yes=button(buttons,'Подтвердить',()=>{if(canApprove&&window.confirm('Подтвердить участие: '+x.representative_label+' · '+x.role+'?'))return action(yes,()=>api.decide(x.id,'approved'));});yes.disabled=!canApprove;yes.className='case-action-primary';yes.dataset.state=canApprove?'available':'closed';
+    const no=button(buttons,'Отклонить',()=>{if(window.confirm('Отклонить заявку: '+x.representative_label+' · '+x.role+'?'))return action(no,()=>api.decide(x.id,'declined'));});
+    if(!canApprove)node(c,'small','Подтверждение недоступно: набор закрыт или нет мест.');
+   }
+   return c;
+  }
   node(network,'h2','Открытые проекты Grid');
   for(const item of data.listings){
    const card=node(network,'article');card.className='dna-passport';
@@ -138,7 +152,17 @@ export function setupGridNetwork(el,api,context,hooks={}){
      el('caseLinks').querySelectorAll('[data-case-id]').forEach(b=>{if(b.dataset.caseId===own.id)b.click();});
     });
    }
-   if(own)button(detail,'Управлять публикацией',()=>editPublication(own.id));
+   if(own){
+    button(detail,'Управлять публикацией',()=>editPublication(own.id));
+    const incoming=(data.incoming||[]).filter(x=>x.listing===item.id);
+    const intake=node(detail,'section');intake.className='case-intake';node(intake,'h4','Заявки на этот Case');
+    const pendingCount=incoming.filter(x=>x.status==='pending').length,approvedCount=incoming.filter(x=>x.status==='approved').length;
+    node(intake,'small','Ожидают: '+pendingCount+' · Подтверждены: '+approvedCount);
+    for(const role of item.roles||[])node(intake,'p',role.name+' · свободно '+role.remaining);
+    if(!incoming.length)node(intake,'p','Заявок пока нет.');
+    for(const x of incoming.slice().sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending')))renderIncoming(intake,x,true);
+    node(intake,'small','Подтверждение заявки резервирует место, но не назначает Shard и не начисляет Merit.');
+   }
    node(detail,'small','Фото, PDF и условия оплаты пока не передаются в публичную карточку.');
    if((item.roles||[]).length){
     node(detail,'h4','Участие в проекте');
@@ -184,7 +208,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
    node(editor,'p','В Grid видны только указанные здесь сведения. Не добавляйте личные данные заказчика или внутренние цены.');
    const roles=node(editor,'div');const roleRows=[];
    function addRole(name='',capacity=1,locked=false){const row=node(roles,'div');row.className='grid-role-row';const n=field(row,'Позиция');n.value=name;n.maxLength=120;n.required=true;n.disabled=locked;const q=field(row,'Мест','input','number');q.min=1;q.max=1000;q.step=1;q.value=capacity;q.disabled=locked;roleRows.push({n,q});}
-   const add=button(editor,'Добавить позицию',()=>{if(roleRows.length<20)addRole();});
+   const add=button(editor,'Добавить позицию',()=>{if(roleRows.length<20){addRole();capturePublication();}});
    function fill(){const c=data.owned_cases.find(x=>x.id===choice.value);if(!c)return;
     title.value=c.title||'';region.value=c.region||'';description.value=c.description||'';date.value=c.starts_on||'';state.value=c.status||'draft';visible.checked=c.visible===true;roles.replaceChildren();roleRows.length=0;
     for(const r of c.roles||[])addRole(r.name,r.capacity,true);
@@ -192,17 +216,36 @@ export function setupGridNetwork(el,api,context,hooks={}){
     visible.disabled=state.value==='draft';
    }
    state.onchange=()=>{visible.disabled=state.value==='draft';if(visible.disabled)visible.checked=false;};
-   choice.onchange=fill;fill();
+   const editorScope=JSON.stringify([key,el('spaces').value]);
+   function capturePublication(){
+    if(key!==context()||current!==generation)return;
+    publicationSelection={scope:editorScope,caseId:choice.value,open:editor.open};
+    publicationDraft={scope:editorScope,caseId:choice.value,title:title.value,region:region.value,description:description.value,date:date.value,state:state.value,visible:visible.checked,roles:roleRows.map(({n,q})=>({name:n.value,capacity:q.value}))};
+   }
+   function restorePublication(){
+    const d=publicationDraft;
+    if(!d||d.scope!==editorScope||d.caseId!==choice.value)return;
+    title.value=d.title;region.value=d.region;description.value=d.description;date.value=d.date;state.value=d.state;visible.checked=d.visible;
+    if(!add.hidden){roles.replaceChildren();roleRows.length=0;for(const r of d.roles.slice(0,20))addRole(r.name,r.capacity);}
+    visible.disabled=state.value==='draft';if(visible.disabled)visible.checked=false;
+   }
+   if(publicationSelection?.scope===editorScope&&Array.from(choice.options).some(o=>o.value===publicationSelection.caseId)){choice.value=publicationSelection.caseId;editor.open=publicationSelection.open;}
+   choice.onchange=()=>{if(publicationDraft?.caseId!==choice.value)publicationDraft=null;fill();restorePublication();capturePublication();};
+   fill();restorePublication();
+   editor.addEventListener('input',capturePublication);
+   editor.addEventListener('change',capturePublication);
+   editor.addEventListener('toggle',()=>{if(key===context()&&current===generation)publicationSelection={scope:editorScope,caseId:choice.value,open:editor.open};});
    const stateActions=node(editor,'div');stateActions.className='case-publication-actions';
    for(const [label,next] of [['Открыть набор','open'],['Поздний набор','late_registration'],['Пауза','paused'],['В работе','in_progress'],['Закрыть набор','closed']]){
-    button(stateActions,label,()=>{state.value=next;state.dispatchEvent(new Event('change'));if(next==='open'||next==='late_registration')visible.checked=true;});
+    button(stateActions,label,()=>{state.value=next;state.dispatchEvent(new Event('change'));if(next==='open'||next==='late_registration')visible.checked=true;capturePublication();});
    }
-   button(stateActions,'Скрыть из Grid',()=>{visible.checked=false;});
+   button(stateActions,'Скрыть из Grid',()=>{visible.checked=false;capturePublication();});
    node(editor,'small','Кнопки меняют настройки. Изменения вступают в силу после сохранения публикации.');
    const save=button(editor,'Сохранить публикацию',()=>action(save,async()=>{
     if(!title.value.trim()||roleRows.some(({n,q})=>!n.value.trim()||!Number.isInteger(Number(q.value))||Number(q.value)<1||Number(q.value)>1000))throw Error('Заполните название и позиции');
-    if(visible.checked&&!window.confirm('Показать эту карточку всем зарегистрированным участникам Grid?'))return;
+    if(visible.checked&&!window.confirm('Показать эту карточку всем зарегистрированным участникам Grid?'))return false;
     await api.publish({case_id:choice.value,title:title.value.trim(),region:region.value.trim(),description:description.value,starts_on:date.value,status:state.value,visible:visible.checked,roles:roleRows.map(({n,q})=>({name:n.value.trim(),capacity:Number(q.value)}))});
+    if(key===context()&&current===generation)publicationDraft=null;
    }));
   }
   node(activity,'h3','Недавно просмотренные');
@@ -213,15 +256,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
   for(const x of data.applications.filter(x=>x.status==='approved')){const card=node(activity,'article');card.className='dna-passport';node(card,'h3',x.title);node(card,'p',x.role+' · '+x.representative_label);const info=node(card,'details');node(info,'summary','Открыть участие');node(info,'p',x.description||'Описание не сохранено');node(info,'p',x.region||'');if(x.starts_on)node(info,'p','Начало: '+x.starts_on);node(info,'p','Участие подтверждено. Назначение Shard и условия работ согласуются отдельно.');}
   if(!data.applications.length)node(activity,'p','Нет заявок.');
   node(activity,'h3','Заявки на мои проекты');
-  for(const x of data.incoming||[]){const c=node(activity,'article');c.className='case-role-card';node(c,'p',x.title+' · '+x.role+' · '+x.representative_label);node(c,'small',appLabels[x.status]||x.status);
-   if(x.status==='pending'){
-    const listing=data.listings.find(l=>l.id===x.listing),role=listing?.roles?.find(r=>r.id===x.role_id);
-    const canApprove=!!listing&&['open','late_registration'].includes(listing.status)&&role?.remaining>0;
-    const yes=button(c,'Подтвердить',()=>{if(canApprove&&window.confirm('Подтвердить участие: '+x.representative_label+' · '+x.role+'?'))return action(yes,()=>api.decide(x.id,'approved'));});yes.disabled=!canApprove;yes.className='case-action-primary';yes.dataset.state=canApprove?'available':'closed';
-    if(!canApprove)node(c,'small','Подтверждение недоступно: набор закрыт или нет мест.');
-    const no=button(c,'Отклонить',()=>{if(window.confirm('Отклонить заявку: '+x.representative_label+' · '+x.role+'?'))return action(no,()=>api.decide(x.id,'declined'));});
-   }
-  }
+  for(const x of data.incoming||[])renderIncoming(activity,x);
   busy(false);
  }
  return {refresh,clear};
