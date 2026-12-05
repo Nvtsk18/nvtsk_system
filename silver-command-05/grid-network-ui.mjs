@@ -1,4 +1,5 @@
 import {renderNetworkMap,regions} from './grid-network-map.mjs';
+import {applicationControl} from './grid-participation.mjs';
 // Network panel enabled only when an authenticated server returns a valid snapshot.
 export function setupGridNetwork(el,api,context,hooks={}){
  const network=document.createElement('section');network.id='gridNetwork';network.hidden=true;
@@ -6,7 +7,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
  el('atlas').append(network);el('silverHome').append(activity);
  const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
  const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
- let generation=0, activePreview=null, activeId=null, previewExpanded=false, previewFocus=null;
+ let generation=0, activePreview=null, activeId=null, previewExpanded=false, previewFocus=null,activeRepresentation=null;
  const style=document.createElement('style');
  style.textContent=`
  .grid-quick-view{position:fixed;top:0;bottom:0;left:0;width:50vw;max-width:100vw;z-index:20;overflow:auto;overscroll-behavior:contain;padding:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom));background:linear-gradient(150deg,#252c36,#15191f);border:1px solid #66717e;border-radius:0 16px 16px 0;box-shadow:10px 0 30px #0009;overflow-wrap:anywhere;animation:gridQuickIn .22s ease-out}
@@ -14,12 +15,18 @@ export function setupGridNetwork(el,api,context,hooks={}){
  .grid-quick-controls{position:sticky;top:0;background:#1b2028;display:flex;gap:4px;flex-wrap:wrap;z-index:1}
  .grid-quick-controls button{width:auto;flex:1 1 70px;font-size:.75rem;padding:6px;min-width:0}
  .grid-quick-view h3{font-size:1.05rem}
+ .case-role-card{border:1px solid #465260;border-radius:12px;padding:8px;margin:8px 0;min-width:0}
+ .case-role-card h4{margin:0 0 5px!important}.case-role-card small{display:block;color:#b5bec9;overflow-wrap:anywhere}
+ .case-action-primary[data-state=available]{background:linear-gradient(145deg,#e5ebf2,#98a8b9);color:#151b24;font-weight:700}
+ .case-action-primary[data-state=pending],.case-action-primary[data-state=approved],.case-action-primary[data-state=declined]{opacity:1;border-color:#65768a;color:#dce5ef;background:#232c36}
+ .case-publication-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.case-publication-actions button{font-size:.78rem;overflow-wrap:anywhere;min-width:0;padding:6px}
+ .case-application-note{font-size:.78rem;color:#b5bec9;margin:6px 0}
  @keyframes gridQuickIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}
  @media(prefers-reduced-motion:reduce){.grid-quick-view{animation:none}}
  `;
  document.head.append(style);
  function closePreview(restoreFocus=true){
-  const old=activePreview;activePreview=null;activeId=null;previewExpanded=false;
+  const old=activePreview;activePreview=null;activeId=null;previewExpanded=false;activeRepresentation=null;
   if(old){old.detail.hidden=true;old.open.hidden=false;}
   const focus=previewFocus;previewFocus=null;
   if(restoreFocus&&focus?.isConnected)focus.focus({preventScroll:true});
@@ -97,6 +104,8 @@ export function setupGridNetwork(el,api,context,hooks={}){
   const report=t=>{error.textContent=t;workError.textContent=t;const status=activePreview?.detail.querySelector('[role="status"]');if(status)status.textContent=t;};
   const labels={draft:'Черновик',open:'Идёт набор',late_registration:'Поздняя регистрация',paused:'Пауза',in_progress:'В работе',closed:'Закрыт'};
   async function action(b,fn){if(key!==context()||current!==generation)return;b.disabled=true;report('');try{await fn();if(key===context()&&current===generation)await refresh();}catch(e){if(key===context()&&current===generation)report(e.message||'Не удалось выполнить действие');}finally{b.disabled=false;}}
+  const appLabels={pending:'Ожидает подтверждения',approved:'Участие подтверждено',declined:'Отклонена'};
+  function editPublication(caseId){hooks.goHome?.();const editor=el('gridPublicationEditor'),choice=el('gridPublicationCase');if(!editor||!choice||!Array.from(choice.options).some(o=>o.value===caseId))return;editor.open=true;choice.value=caseId;choice.dispatchEvent(new Event('change'));editor.scrollIntoView({block:'start'});}
   node(network,'h2','Открытые проекты Grid');
   for(const item of data.listings){
    const card=node(network,'article');card.className='dna-passport';
@@ -129,14 +138,30 @@ export function setupGridNetwork(el,api,context,hooks={}){
      el('caseLinks').querySelectorAll('[data-case-id]').forEach(b=>{if(b.dataset.caseId===own.id)b.click();});
     });
    }
+   if(own)button(detail,'Управлять публикацией',()=>editPublication(own.id));
    node(detail,'small','Фото, PDF и условия оплаты пока не передаются в публичную карточку.');
-   for(const role of item.roles||[]){
-    node(detail,'h4',role.name+' · '+role.remaining+' мест');
-    if(!['open','late_registration'].includes(item.status)||role.remaining<1)continue;
-    const select=node(detail,'select');select.setAttribute('aria-label','От чьего имени');
+   if((item.roles||[]).length){
+    node(detail,'h4','Участие в проекте');
+    const label=node(detail,'label','От чьего имени');const select=node(label,'select');select.setAttribute('aria-label','От чьего имени');
     for(const rep of data.representations){const o=node(select,'option',rep.label);o.value=JSON.stringify([rep.kind,rep.id]);}
-    const apply=button(detail,'Участвовать',()=>action(apply,()=>{const [kind,id]=JSON.parse(select.value);return api.apply(item.id,role.id,kind,id);}));
-    apply.disabled=!select.options.length;
+    if(activeId===item.id&&activeRepresentation&&Array.from(select.options).some(o=>o.value===activeRepresentation))select.value=activeRepresentation;
+    const chosen=()=>data.representations.find(rep=>JSON.stringify([rep.kind,rep.id])===select.value);
+    node(detail,'p','Выберите, кого представляете, затем нужную позицию. Решение принимает создатель Case.').className='case-application-note';
+    const controls=[];
+    for(const role of item.roles){
+     const roleCard=node(detail,'div');roleCard.className='case-role-card';
+     node(roleCard,'h4',role.name);node(roleCard,'small','Свободно мест: '+role.remaining);
+     const note=node(roleCard,'small','');
+     const apply=button(roleCard,'Участвовать',()=>{
+      const rep=chosen(),state=applicationControl(item,role,rep,data.applications);
+      if(!state.enabled||!window.confirm('Отправить заявку на позицию «'+role.name+'»? '+rep.label))return;
+      return action(apply,()=>api.apply(item.id,role.id,rep.kind,rep.id));
+     });
+     apply.className='case-action-primary';apply.dataset.roleId=role.id;
+     controls.push(()=>{const state=applicationControl(item,role,chosen(),data.applications);apply.textContent=state.label;apply.dataset.state=state.state;apply.disabled=!state.enabled;note.textContent=state.state==='pending'?'Ожидает решения создателя Case':state.state==='approved'?'Участие подтверждено. Назначение Shard отдельно.':state.state==='declined'?'Повторная заявка на эту позицию от того же представителя пока недоступна.':'';});
+    }
+    select.onchange=()=>{if(activeId===item.id)activeRepresentation=select.value;controls.forEach(fn=>fn());};
+    controls.forEach(fn=>fn());
    }
   }
   if(!activePreview){activeId=null;previewExpanded=false;previewFocus=null;}
@@ -168,6 +193,12 @@ export function setupGridNetwork(el,api,context,hooks={}){
    }
    state.onchange=()=>{visible.disabled=state.value==='draft';if(visible.disabled)visible.checked=false;};
    choice.onchange=fill;fill();
+   const stateActions=node(editor,'div');stateActions.className='case-publication-actions';
+   for(const [label,next] of [['Открыть набор','open'],['Поздний набор','late_registration'],['Пауза','paused'],['В работе','in_progress'],['Закрыть набор','closed']]){
+    button(stateActions,label,()=>{state.value=next;state.dispatchEvent(new Event('change'));if(next==='open'||next==='late_registration')visible.checked=true;});
+   }
+   button(stateActions,'Скрыть из Grid',()=>{visible.checked=false;});
+   node(editor,'small','Кнопки меняют настройки. Изменения вступают в силу после сохранения публикации.');
    const save=button(editor,'Сохранить публикацию',()=>action(save,async()=>{
     if(!title.value.trim()||roleRows.some(({n,q})=>!n.value.trim()||!Number.isInteger(Number(q.value))||Number(q.value)<1||Number(q.value)>1000))throw Error('Заполните название и позиции');
     if(visible.checked&&!window.confirm('Показать эту карточку всем зарегистрированным участникам Grid?'))return;
@@ -175,14 +206,21 @@ export function setupGridNetwork(el,api,context,hooks={}){
    }));
   }
   node(activity,'h3','Недавно просмотренные');
-  for(const x of data.recent)node(activity,'p',x.title||'Объект больше недоступен');
+  for(const x of data.recent){if(x.title&&openers.has(x.id))button(activity,x.title,()=>{hooks.goGrid?.();openers.get(x.id)?.();});else node(activity,'p','Объект больше недоступен');}
   node(activity,'h3','Мои заявки');
   for(const x of data.applications.filter(x=>x.status!=='approved'))node(activity,'p',x.title+' · '+x.role+' · '+(x.status==='pending'?'Ожидает подтверждения':'Отклонена'));
   node(activity,'h3','Активное участие');
   for(const x of data.applications.filter(x=>x.status==='approved')){const card=node(activity,'article');card.className='dna-passport';node(card,'h3',x.title);node(card,'p',x.role+' · '+x.representative_label);const info=node(card,'details');node(info,'summary','Открыть участие');node(info,'p',x.description||'Описание не сохранено');node(info,'p',x.region||'');if(x.starts_on)node(info,'p','Начало: '+x.starts_on);node(info,'p','Участие подтверждено. Назначение Shard и условия работ согласуются отдельно.');}
   if(!data.applications.length)node(activity,'p','Нет заявок.');
-  for(const x of data.incoming||[]){const c=node(activity,'article');node(c,'p',x.title+' · '+x.role+' · '+x.representative_label);
-   if(x.status==='pending'){const yes=button(c,'Подтвердить',()=>action(yes,()=>api.decide(x.id,'approved')));const no=button(c,'Отклонить',()=>action(no,()=>api.decide(x.id,'declined')));}
+  node(activity,'h3','Заявки на мои проекты');
+  for(const x of data.incoming||[]){const c=node(activity,'article');c.className='case-role-card';node(c,'p',x.title+' · '+x.role+' · '+x.representative_label);node(c,'small',appLabels[x.status]||x.status);
+   if(x.status==='pending'){
+    const listing=data.listings.find(l=>l.id===x.listing),role=listing?.roles?.find(r=>r.id===x.role_id);
+    const canApprove=!!listing&&['open','late_registration'].includes(listing.status)&&role?.remaining>0;
+    const yes=button(c,'Подтвердить',()=>{if(canApprove&&window.confirm('Подтвердить участие: '+x.representative_label+' · '+x.role+'?'))return action(yes,()=>api.decide(x.id,'approved'));});yes.disabled=!canApprove;yes.className='case-action-primary';yes.dataset.state=canApprove?'available':'closed';
+    if(!canApprove)node(c,'small','Подтверждение недоступно: набор закрыт или нет мест.');
+    const no=button(c,'Отклонить',()=>{if(window.confirm('Отклонить заявку: '+x.representative_label+' · '+x.role+'?'))return action(no,()=>api.decide(x.id,'declined'));});
+   }
   }
   busy(false);
  }

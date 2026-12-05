@@ -109,6 +109,10 @@ with sync_playwright() as pw:
     reserved=page.locator("#shardid option").filter(has_text="reserved")
     shard=reserved.get_attribute("value")
     page.locator("#shardid").select_option(shard)
+    expect(page.locator("#submit")).to_be_visible()
+    expect(page.locator("#master")).not_to_be_visible()
+    expect(page.locator("#accept")).not_to_be_visible()
+    expect(page.locator("#shard")).not_to_be_visible()
     requests=[]
     page.on("request",lambda r: requests.append(r.url) if r.url.endswith("/rpc/register_evidence") else None)
     page.locator("#evidence").set_input_files(app/"art"/"roof.webp")
@@ -119,6 +123,8 @@ with sync_playwright() as pw:
     page.unroute(upload)
     page.locator("#submit").click()
     expect(page.locator("#uploadStatus")).to_contain_text("Фотоотчёт сдан")
+    expect(page.locator("#submit")).not_to_be_visible()
+    expect(page.locator("#shardActionStatus")).to_contain_text("ожидает Master")
     assert len(requests)==1, "Retry registered additional evidence"
     logout()
     login("outsider")

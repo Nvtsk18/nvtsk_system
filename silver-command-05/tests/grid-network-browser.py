@@ -115,6 +115,7 @@ with sync_playwright() as pw:
     owner_card=owner.locator("#gridNetwork article").filter(has_text="QA Grid · 30 modules")
     owner_card.get_by_role("button",name="Открыть Case",exact=True).click()
     expect(owner_card.locator(".grid-quick-view")).to_be_visible()
+    expect(owner_card.get_by_role("button",name="Управлять публикацией")).to_be_visible()
     expect(owner.locator("#caseid")).not_to_be_visible()
     owner_card.get_by_role("button",name="Открыть Case полностью").click()
     expect(owner.locator("#silverSidePanel")).to_have_attribute("data-side","left")
@@ -139,6 +140,7 @@ with sync_playwright() as pw:
     assert abs(quick.bounding_box()["width"]-390)<=2
     quick.get_by_role("button",name="Свернуть").click()
     action(worker,card.get_by_role("button",name="Участвовать"))
+    expect(card.get_by_role("button",name="Заявка отправлена")).to_be_disabled()
     tab(worker,"workspace")
     expect(worker.locator("#gridActivity")).to_contain_text("Ожидает подтверждения")
     expect(worker.locator("#gridActivity")).to_contain_text("QA Grid · 30 modules")
@@ -155,6 +157,9 @@ with sync_playwright() as pw:
     expect(worker.locator("#gridLiveMap")).to_have_attribute("data-city","Stockach")
     active.get_by_text("Открыть участие").click()
     expect(active).to_contain_text("30 PV modules")
+    tab(worker,"grid")
+    worker.locator("#gridNetwork article").filter(has_text="QA Grid · 30 modules").get_by_role("button",name="Открыть Case",exact=True).click()
+    expect(worker.locator("#gridNetwork article").filter(has_text="QA Grid · 30 modules").get_by_role("button",name="Участие подтверждено")).to_be_disabled()
     for width in (320,375,390,430,1440):
         worker.set_viewport_size({"width":width,"height":844})
         tab(worker,"grid")

@@ -35,3 +35,16 @@ export function gridWorkflow(){
  }
  return {visible,accepting,remember,submit,decide,workspace};
 }
+
+// UI decisions only. All mutations remain authorized by the server.
+export function applicationControl(listing,role,representation,applications){
+ if(!representation)return {label:'Выберите, от чьего имени',enabled:false,state:'unavailable'};
+ const existing=applications.find(a=>a.listing===listing.id&&a.role_id===role.id&&a.kind===representation.kind&&a.representative===representation.id);
+ if(existing){const labels={pending:'Заявка отправлена',approved:'Участие подтверждено',declined:'Заявка отклонена'};return {label:labels[existing.status]||'Заявка зарегистрирована',enabled:false,state:existing.status};}
+ if(!['open','late_registration'].includes(listing.status))return {label:'Набор закрыт',enabled:false,state:'closed'};
+ if(!(role.remaining>0))return {label:'Мест нет',enabled:false,state:'full'};
+ return {label:'Участвовать',enabled:true,state:'available'};
+}
+export function shardControls(row,role,actor){
+ return {create:role==='owner',submit:!!row&&!!actor&&row.member_id===actor&&row.status==='reserved',master:!!row&&['owner','manager'].includes(role)&&row.status==='submitted',accept:!!row&&role==='owner'&&row.status==='master_accepted'};
+}

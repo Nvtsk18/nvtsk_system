@@ -1,6 +1,6 @@
-const CACHE="nvtsk-05-grid-sidepanels-candidate-5";
+const CACHE="nvtsk-05-case-actions-candidate-6";
 const CORE=[
- "./grid-network-ui.mjs","./grid-network-api.mjs","./grid-network-map.mjs","./silver-mobile.mjs","./silver-mobile.css","./cloud.html","./cloud-mobile.css","./cloud-mobile.mjs","./cloud-client.js","./unified-api.mjs",
+ "./grid-participation.mjs","./grid-network-ui.mjs","./grid-network-api.mjs","./grid-network-map.mjs","./silver-mobile.mjs","./silver-mobile.css","./cloud.html","./cloud-mobile.css","./cloud-mobile.mjs","./cloud-client.js","./unified-api.mjs",
  "./dna-events.mjs","./offline-auth.mjs","./offline-engine.mjs","./media-engine.mjs","./vendor/supabase-2.119.2.js",
  "./adaptive-actions.mjs","./adaptive-learning.mjs","./adaptive-readiness.mjs","./grid-team-matching.mjs",
  "./","./index.html","./model.js?v=120","./pv-project-card-v62.js?v=74","./training-maps.js?v=119","./app.js?v=120",
