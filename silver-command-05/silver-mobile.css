@@ -25,3 +25,22 @@ body>main{padding-inline:12px}section{padding:14px;border-radius:20px;background
 #gridActivity details{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}#gridActivity label{display:block;margin:10px 0}#gridActivity input:not([type=checkbox]),#gridActivity select,#gridActivity textarea{width:100%;min-width:0;box-sizing:border-box}.grid-role-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}#gridActivity summary{cursor:pointer;font-weight:600}#gridActivity,#gridNetwork{overflow-wrap:anywhere}
 
 #gridLiveMap h3{margin:8px 0}#gridLiveMap p{font-size:.82rem;color:var(--muted)}.grid-live-map{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:16px;min-height:180px}.grid-live-map img{display:block;width:100%;height:auto}.grid-live-map .grid-live-pin{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;margin:0;padding:0;border-radius:50%;background:#cbd9eb;color:#172131;font-weight:800;box-shadow:0 0 0 4px #0f172a88;z-index:1}.grid-live-list button{text-align:left}#gridNetwork article{scroll-margin-top:100px}
+
+/* Mobile command hub: one task screen at a time. */
+#silverHome,#silverManagement{background:transparent;border:0;box-shadow:none;padding:6px 0}
+.silver-heading{padding:10px 4px 14px}.silver-heading small,#silverManagement>small{font-size:.68rem;letter-spacing:.14em;color:var(--muted);font-weight:650}
+.silver-heading h1,#silverManagement h1{font-size:clamp(28px,7vw,38px);letter-spacing:-.05em;margin:8px 0}.silver-heading p{margin:0}
+#silverHome>label{display:block;font-size:.78rem;margin-bottom:12px}
+.silver-actions .silver-tile{min-height:84px;padding:13px;border:1px solid #48525e;border-radius:16px;background:linear-gradient(145deg,#272e38,#171b23);color:var(--ink);box-shadow:inset 0 1px 0 #ffffff0f;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.silver-actions .silver-tile strong{font-size:1rem;line-height:1.2}.silver-actions .silver-tile small{font-size:.72rem;line-height:1.2;color:var(--muted);font-weight:400}
+.silver-actions .silver-primary{background:linear-gradient(135deg,#e1e8f0,#9eaaba);color:#141b25;border-color:#e4ebf3}.silver-actions .silver-primary small{color:#303b48}
+#silverToolHeader{display:flex;gap:12px;align-items:center;margin:10px 0 14px;padding:8px 0;border-bottom:1px solid var(--line)}
+#silverToolHeader .silver-back{width:auto;min-width:76px;margin:0}#silverToolHeader div{min-width:0}#silverToolHeader strong,#silverToolHeader small{display:block;overflow-wrap:anywhere}#silverToolHeader small{font-size:.76rem;color:var(--muted)}
+#cloudNav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.silver-nav-icon{font-size:21px;line-height:1}
+#cloudNav [data-tab="grid"] .silver-nav-icon{font-size:24px}
+#caseLinks{display:grid;gap:6px}#caseLinks button{margin:0;padding:12px}
+.silver-activity-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.silver-activity-counts div{background:#121820;border:1px solid var(--line);border-radius:12px;padding:10px 5px;text-align:center}.silver-activity-counts strong,.silver-activity-counts small{display:block}.silver-activity-counts strong{font-size:1.25rem;font-variant-numeric:tabular-nums}.silver-activity-counts small{font-size:.7rem;color:var(--muted)}
+#gridActivity{padding:12px;margin:16px 0}.silver-section-heading h2{margin:22px 0 10px}
+#atlas{padding:10px;margin-top:8px}#atlas>h2{font-size:24px;letter-spacing:-.04em}#gridLiveMap .grid-live-map{min-height:0}
+#gridNetwork{padding:0;border:0;background:transparent}#gridNetwork .dna-passport{padding:14px}
+@media(min-width:700px){.silver-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -11,14 +11,15 @@ export function setupGridNetwork(el,api,context){
  busy(false);
  const node=(parent,tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;parent.append(n);return n;};
  const button=(parent,label,fn)=>{const b=node(parent,'button',label);b.type='button';b.onclick=fn;return b;};
- function clear(){generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;}
+ function clear(){generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
  async function refresh(){
   const key=context();if(!key){clear();return;}
   const current=++generation;busy(true);
   let data;try{data=await api.snapshot();}catch(e){if(current===generation){clear();console.warn('Grid network unavailable',e.code||e.message);}return;}
   if(current!==generation||key!==context())return;
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
-  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=liveMap.hidden=false;demo.hidden=true;if(demoLabel)demoLabel.hidden=true;
+  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=liveMap.hidden=false;demo.hidden=true;if(demoLabel)demoLabel.hidden=true;el('silverGridHint').textContent='Открытые проекты · выбирайте позицию на карте или в списке.';
+  for(const b of el('caseLinks').querySelectorAll('[data-case-id]')){const c=(data.owned_cases||[]).find(c=>c.id===b.dataset.caseId);if(c?.title)b.textContent=c.title;}
   const openers=new Map();
   const error=node(network,'p','');error.setAttribute('role','status');
   const workError=node(activity,'p','');workError.setAttribute('role','status');
@@ -45,6 +46,7 @@ export function setupGridNetwork(el,api,context){
   renderNetworkMap(liveMap,data.listings,id=>openers.get(id)?.());
   if(!data.listings.length)node(network,'p','Пока нет открытых публикаций.');
   node(activity,'h2','Моя активность в Grid');
+  const counts=node(activity,'div');counts.className='silver-activity-counts';for(const [label,n] of [['Просмотры',data.recent.length],['Заявки',data.applications.filter(x=>x.status==='pending').length],['Участие',data.applications.filter(x=>x.status==='approved').length]]){const tile=node(counts,'div');node(tile,'strong',String(n));node(tile,'small',label);}
   if(Array.isArray(data.owned_cases)&&data.owned_cases.length){
    const editor=node(activity,'details');node(editor,'summary','Мои публикации · создать / изменить');
    const field=(root,label,tag='input',type='text')=>{const wrap=node(root,'label',label);const input=node(wrap,tag);if(tag==='input')input.type=type;return input;};

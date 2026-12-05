@@ -12,7 +12,8 @@ export function setupMobile(el) {
     for (const b of el('cloudNav').querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.tab === tab));
     window.scrollTo(0,0);
   }
-  el('cloudNav').addEventListener('click', e => {if(e.target.dataset.tab) show(e.target.dataset.tab);});
+  const controller={show,feed};
+  el('cloudNav').addEventListener('click', e => {const tab=e.target.closest('[data-tab]')?.dataset.tab;if(tab)controller.show(tab);});
   function feed(active) {
     el('mapPane').hidden = active;
     el('caseFeed').hidden = !active;
@@ -35,18 +36,18 @@ export function setupMobile(el) {
     ['learnView','Learning','grid','Прогноз и фактические данные',['timeView','adaptiveView']],
     ['adaptiveView','Adaptive','grid','Готовность Case',['resourceView','teamPassport']]
   ];
-  function openPassport(id){const p=passports.find(x=>x[0]===id);if(!p)return;const node=el(id);if(!node)return;const tab=Object.keys(sections).find(k=>sections[k].some(section=>section.contains(node)))||p[2];show(tab);const target=node.closest('.dna-passport')||node.closest('section')||node;target.scrollIntoView({block:'start'});}
+  function openPassport(id){const p=passports.find(x=>x[0]===id);if(!p)return;const node=el(id);if(!node)return;const tab=Object.keys(sections).find(k=>sections[k].some(section=>section.contains(node)))||p[2];if(controller.openTool){controller.openTool(id);return;}controller.show(tab);const target=node.closest('.dna-passport')||node.closest('section')||node;target.scrollIntoView({block:'start'});}
   for(const [id,name,tab,description,links] of passports){
     const card=document.createElement('details');card.className='dna-center-card';
     const heading=document.createElement('summary');heading.textContent=name+' DNA';card.append(heading);
     const desc=document.createElement('p');desc.textContent=description;card.append(desc);
-    const open=document.createElement('button');open.type='button';open.textContent='Открыть паспорт';open.onclick=()=>openPassport(id);card.append(open);
+    const open=document.createElement('button');open.type='button';open.textContent='Открыть раздел';open.onclick=()=>openPassport(id);card.append(open);
     const related=document.createElement('div');related.className='dna-links';
     for(const link of links){const b=document.createElement('button');b.type='button';b.textContent=passports.find(x=>x[0]===link)[1];b.onclick=()=>openPassport(link);related.append(b);}
     card.append(related);center.append(card);
   }
   feed(false);show('grid');
-  return {show, feed};
+  return controller;
 }
 
 export function metrics(root, values) {

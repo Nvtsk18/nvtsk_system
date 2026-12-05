@@ -67,9 +67,15 @@ with sync_playwright() as pw:
     expect(owner.locator("#caseid option[value=\""+fixture["caseId"]+"\"]")).to_have_count(1)
     old_ids=set(owner.locator("#caseid option").evaluate_all("(nodes)=>nodes.map(n=>n.value)"))
     before=len(old_ids)
+    owner.locator('[data-tool="create-case"]').click()
+    expect(owner.locator("#silverHome")).not_to_be_visible()
+    expect(owner.locator("#financeDNA")).not_to_be_visible()
     owner.locator("#budget").fill("10000")
     owner.locator("#case").click()
     expect(owner.locator("#caseid option")).to_have_count(before+1)
+    owner.locator("#silverToolHeader .silver-back").click()
+    expect(owner.locator("#silverHome")).to_be_visible()
+    expect(owner.locator("#budget")).not_to_be_visible()
     expect(owner.locator("#gridActivity details select").first.locator("option")).to_have_count(before+1)
     ready(owner)
     new_ids=set(owner.locator("#caseid option").evaluate_all("(nodes)=>nodes.map(n=>n.value)"))-old_ids
@@ -119,6 +125,12 @@ with sync_playwright() as pw:
         expect(worker.locator("#gridActivity")).to_be_visible()
         assert worker.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
         if width in (390,1440):worker.screenshot(path=output/f"grid-participation-{width}.png")
+        worker.locator('[data-tool="resources"]').click()
+        expect(worker.locator("#sku")).to_be_visible()
+        expect(worker.locator("#budget")).not_to_be_visible()
+        assert worker.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+        worker.locator("#silverToolHeader .silver-back").click()
+        expect(worker.locator("#silverHome")).to_be_visible()
     assert not errors,errors
     workerctx.close()
     ownerctx.close()
