@@ -1,19 +1,23 @@
+import {renderNetworkMap,regions} from './grid-network-map.mjs';
 // Network panel enabled only when an authenticated server returns a valid snapshot.
 export function setupGridNetwork(el,api,context){
  const network=document.createElement('section');network.id='gridNetwork';network.hidden=true;
  const activity=document.createElement('section');activity.id='gridActivity';activity.hidden=true;
  el('atlas').append(network);el('silverHome').append(activity);
+ const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
+ const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
  let generation=0;
  const node=(parent,tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;parent.append(n);return n;};
  const button=(parent,label,fn)=>{const b=node(parent,'button',label);b.type='button';b.onclick=fn;return b;};
- function clear(){generation++;network.hidden=activity.hidden=true;network.replaceChildren();activity.replaceChildren();}
+ function clear(){generation++;network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;}
  async function refresh(){
   const key=context();if(!key){clear();return;}
   const current=++generation;
   let data;try{data=await api.snapshot();}catch(e){if(current===generation){clear();console.warn('Grid network unavailable',e.code||e.message);}return;}
   if(current!==generation||key!==context())return;
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
-  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=false;
+  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=liveMap.hidden=false;demo.hidden=true;if(demoLabel)demoLabel.hidden=true;
+  const openers=new Map();
   const error=node(network,'p','');error.setAttribute('role','status');
   const workError=node(activity,'p','');workError.setAttribute('role','status');
   const report=t=>{error.textContent=t;workError.textContent=t;};
@@ -25,6 +29,7 @@ export function setupGridNetwork(el,api,context){
    node(card,'h3',item.title);node(card,'p',(labels[item.status]||item.status)+' · '+(item.region||'')+(item.starts_on?' · '+item.starts_on:''));
    const detail=node(card,'div');detail.hidden=true;
    const open=button(card,'Открыть Case',async()=>{if(key!==context()||current!==generation)return;open.disabled=true;try{await api.view(item.id);if(key!==context()||current!==generation)return;detail.hidden=false;open.hidden=true;}catch(e){if(key===context()&&current===generation)error.textContent=e.message||'Не удалось открыть Case';}finally{open.disabled=false;}});
+   openers.set(item.id,()=>{card.scrollIntoView({block:'start'});if(detail.hidden&&!open.disabled)open.click();});
    node(detail,'p',item.description||'');
    for(const role of item.roles||[]){
     node(detail,'h4',role.name+' · '+role.remaining+' мест');
@@ -35,6 +40,7 @@ export function setupGridNetwork(el,api,context){
     apply.disabled=!select.options.length;
    }
   }
+  renderNetworkMap(liveMap,data.listings,id=>openers.get(id)?.());
   if(!data.listings.length)node(network,'p','Пока нет открытых публикаций.');
   node(activity,'h2','Моя активность в Grid');
   if(Array.isArray(data.owned_cases)&&data.owned_cases.length){
@@ -43,7 +49,7 @@ export function setupGridNetwork(el,api,context){
    const choice=field(editor,'Рабочий Case','select');
    for(const c of data.owned_cases){const o=node(choice,'option',c.title||c.label);o.value=c.id;}
    const title=field(editor,'Название проекта');title.maxLength=160;title.required=true;
-   const region=field(editor,'Город / район');region.maxLength=120;
+   const region=field(editor,'Город / район');region.maxLength=120;const cities=node(editor,'datalist');cities.id='gridSupportedCities';region.setAttribute('list',cities.id);for(const r of regions)for(const [city] of r.places){const o=node(cities,'option');o.value=city;}node(editor,'small','Для точки на карте выберите город из списка. Другие города доступны в ленте.');
    const description=field(editor,'Описание и объём работ','textarea');description.maxLength=2000;
    const date=field(editor,'Начало работ','input','date');
    const state=field(editor,'Статус','select');
@@ -72,7 +78,7 @@ export function setupGridNetwork(el,api,context){
   node(activity,'h3','Мои заявки');
   for(const x of data.applications.filter(x=>x.status!=='approved'))node(activity,'p',x.title+' · '+x.role+' · '+(x.status==='pending'?'Ожидает подтверждения':'Отклонена'));
   node(activity,'h3','Активное участие');
-  for(const x of data.applications.filter(x=>x.status==='approved'))node(activity,'p',x.title+' · '+x.role);
+  for(const x of data.applications.filter(x=>x.status==='approved')){const card=node(activity,'article');card.className='dna-passport';node(card,'h3',x.title);node(card,'p',x.role+' · '+x.representative_label);const info=node(card,'details');node(info,'summary','Открыть участие');node(info,'p',x.description||'Описание не сохранено');node(info,'p',x.region||'');if(x.starts_on)node(info,'p','Начало: '+x.starts_on);node(info,'p','Участие подтверждено. Назначение Shard и условия работ согласуются отдельно.');}
   if(!data.applications.length)node(activity,'p','Нет заявок.');
   for(const x of data.incoming||[]){const c=node(activity,'article');node(c,'p',x.title+' · '+x.role+' · '+x.representative_label);
    if(x.status==='pending'){const yes=button(c,'Подтвердить',()=>action(yes,()=>api.decide(x.id,'approved')));const no=button(c,'Отклонить',()=>action(no,()=>api.decide(x.id,'declined')));}

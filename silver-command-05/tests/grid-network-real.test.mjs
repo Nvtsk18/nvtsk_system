@@ -35,5 +35,7 @@ assert.equal((await snap(owner)).incoming.filter(x=>x.status==='approved').lengt
 await action(owner,'publish',{...pub,status:'paused',visible:false});
 assert(!(await snap(a)).listings.some(x=>x.id===l));
 assert.equal((await snap(a)).recent[0].title,null);
+const winner=results[0].status==='fulfilled'?a:b;
+const active=(await snap(winner)).applications.find(x=>x.status==='approved');assert.equal(active.title,'PV Test');assert.equal(active.description,'30 modules');
 assert.deepEqual(await rpc(a,'my_workspaces'),[]);
 console.log('Grid real Auth / isolation / duplicate / capacity checks passed');

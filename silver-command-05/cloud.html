@@ -92,6 +92,7 @@ async function sendCommand(command,payload){
   queueLabel();
   if(!navigator.onLine || result?.status!=='ok')return 'Операция ожидает отправки'+(result?.error?' · '+result.error:'');
   await refresh();
+  if(command==='case')void network.refresh();
   void dna.emit(command==='advance'?'accept':'sync');
   return 'Сохранено';
 }
@@ -154,7 +155,7 @@ el('postForm').addEventListener('submit',async event=>{
   el('postText').value='';el('postForm').hidden=true;await refreshPosts();
  }catch(e){if(ticket===epoch)status(e.message);}finally{el('publishPost').disabled=false;}
 });
-async function load(){detach();const previousWorkspace=val('spaces'),ticket=epoch,s=await c.session();if(ticket!==epoch)return;principal=s.session?.user.id??null;el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;if(s.session)el("password").value="";el("data").textContent="";el("spaces").replaceChildren();if(s.session){const spaces=await c.workspaces();if(ticket!==epoch)return;for(const w of spaces){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}if(spaces.some(w=>w.id===previousWorkspace))el("spaces").value=previousWorkspace;if(!spaces.length)mobile.show("workspace");if(!el("mapFrame").hasAttribute("src"))el("mapFrame").src="index.html#map-bodensee";await attach();await flushQueue();await refresh();void network.refresh();}}
+async function load(){detach();const previousWorkspace=val('spaces'),ticket=epoch,s=await c.session();if(ticket!==epoch)return;principal=s.session?.user.id??null;el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;if(s.session)el("password").value="";el("data").textContent="";el("spaces").replaceChildren();if(s.session){const spaces=await c.workspaces();if(ticket!==epoch)return;for(const w of spaces){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}if(spaces.some(w=>w.id===previousWorkspace))el("spaces").value=previousWorkspace;if(!spaces.length)mobile.show("grid");if(!el("mapFrame").hasAttribute("src"))el("mapFrame").src="index.html#map-bodensee";await attach();await flushQueue();await refresh();void network.refresh();}}
 bind("login",async()=>{if(!el("credentials").reportValidity())return false;await c.signIn(val("email"),val("password"));await load();});
 bind("signup",async()=>{if(!el("credentials").reportValidity())return false;await c.signUp(val("email"),val("password"));await load();if(! (await c.session()).session)alert("Подтвердите email перед входом");});
 bind("logout",async()=>{detach();el("workspace").hidden=true;try{await c.signOut();}finally{location.reload();}});
@@ -205,7 +206,7 @@ bind("submit",async()=>{
 });
 bind("master",()=>sendCommand("advance",{id:val("shardid"),action:"master_accept"}));
 bind("accept",()=>sendCommand("advance",{id:val("shardid"),action:"client_accept",tag:val("tag")}));
-el("spaces").addEventListener("change",async()=>{detach();try{await attach();await flushQueue();await refresh();}catch(e){status(e.message);}});el("caseid").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
+el("spaces").addEventListener("change",async()=>{detach();try{await attach();await flushQueue();await refresh();void network.refresh();}catch(e){status(e.message);}});el("caseid").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
 function materialNeeds(){
  const rows=val('bom').trim();const needs=Object.create(null);
  if(!rows)return needs;

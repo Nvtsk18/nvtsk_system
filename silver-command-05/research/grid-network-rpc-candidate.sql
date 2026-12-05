@@ -4,6 +4,7 @@ begin;
 drop index grid_private.one_live_application;
 create unique index grid_one_application on grid_private.applications(listing_id,role_id,kind,representative);
 alter table grid_private.applications add column representative_label text not null default '';
+alter table grid_private.applications add column approved_summary jsonb;
 alter table grid_private.listings add column starts_on date;
 create function grid_private.owns(u uuid,c uuid) returns boolean language sql stable set search_path='' as $$
  select exists(select 1 from public.cases x join public.workspace_members m on m.workspace_id=x.workspace_id where x.id=c and m.user_id=u and m.role='owner')
@@ -20,7 +21,7 @@ begin
  return jsonb_build_object(
  'listings',coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'title',l.title,'description',l.description,'region',l.region,'status',l.status,'starts_on',l.starts_on,'roles',coalesce((select jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,'remaining',greatest(0,r.capacity-(select count(*) from grid_private.applications a where a.role_id=r.id and a.status='approved')))) from grid_private.roles r where r.listing_id=l.id),'[]'::jsonb)) order by l.created_at desc) from grid_private.listings l where l.visible and l.status<>'draft'),'[]'::jsonb),
  'recent',coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'title',case when l.visible and l.status<>'draft' then l.title end,'viewed_at',v.viewed_at) order by v.viewed_at desc) from grid_private.views v join grid_private.listings l on l.id=v.listing_id where v.user_id=u),'[]'::jsonb),
- 'applications',coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'listing',l.id,'title',case when l.visible and l.status<>'draft' then l.title else 'Скрытый объект' end,'role',r.name,'status',a.status,'representative_label',a.representative_label)) from grid_private.applications a join grid_private.listings l on l.id=a.listing_id join grid_private.roles r on r.id=a.role_id where a.actor_id=u),'[]'::jsonb),
+ 'applications',coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'listing',l.id,'title',case when a.status='approved' then coalesce(a.approved_summary->>'title','Подтверждённый проект') when l.visible and l.status<>'draft' then l.title else 'Скрытый объект' end,'description',case when a.status='approved' then a.approved_summary->>'description' end,'region',case when a.status='approved' then a.approved_summary->>'region' end,'starts_on',case when a.status='approved' then a.approved_summary->>'starts_on' end,'role',r.name,'status',a.status,'representative_label',a.representative_label)) from grid_private.applications a join grid_private.listings l on l.id=a.listing_id join grid_private.roles r on r.id=a.role_id where a.actor_id=u),'[]'::jsonb),
  'incoming',coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'title',l.title,'role',r.name,'status',a.status,'representative_label',a.representative_label)) from grid_private.applications a join grid_private.listings l on l.id=a.listing_id join grid_private.roles r on r.id=a.role_id where grid_private.owns(u,l.case_id)),'[]'::jsonb),
  'representations',coalesce((select jsonb_agg(to_jsonb(x)) from grid_private.reps(u) x),'[]'::jsonb),
  'owned_cases',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'label','Case '||left(c.id::text,8),'listing',l.id,'title',l.title,'description',l.description,'region',l.region,'status',l.status,'visible',l.visible,'starts_on',l.starts_on,'roles',coalesce((select jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,'capacity',r.capacity)) from grid_private.roles r where r.listing_id=l.id),'[]'::jsonb))) from public.cases c left join grid_private.listings l on l.case_id=c.id where grid_private.owns(u,c.id)),'[]'::jsonb)
@@ -68,7 +69,7 @@ begin
    select * into r from grid_private.roles where id=a.role_id;
    if (select count(*) from grid_private.applications where role_id=r.id and status='approved')>=r.capacity then raise exception 'Role full';end if;
   end if;
-  update grid_private.applications set status=st where id=a.id;
+  update grid_private.applications set status=st,approved_summary=case when st='approved' then jsonb_build_object('title',l.title,'description',l.description,'region',l.region,'starts_on',l.starts_on) end where id=a.id;
   return a.id;
  end if;
  select * into l from grid_private.listings where id=(payload->>'listing')::uuid for update;
