@@ -21,3 +21,5 @@ body>main{padding-inline:12px}section{padding:14px;border-radius:20px;background
 #silverManagement .silver-actions{margin-top:12px}
 
 #gridNetwork,#gridActivity{margin-top:12px;box-shadow:none}#gridNetwork article h4{margin:12px 0 4px}#gridActivity article{border-top:1px solid var(--line);padding-top:8px}
+
+#gridActivity details{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}#gridActivity label{display:block;margin:10px 0}#gridActivity input:not([type=checkbox]),#gridActivity select,#gridActivity textarea{width:100%;min-width:0;box-sizing:border-box}.grid-role-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}#gridActivity summary{cursor:pointer;font-weight:600}#gridActivity,#gridNetwork{overflow-wrap:anywhere}

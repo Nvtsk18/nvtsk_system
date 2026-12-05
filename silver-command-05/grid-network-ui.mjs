@@ -15,13 +15,16 @@ export function setupGridNetwork(el,api,context){
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
   network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=false;
   const error=node(network,'p','');error.setAttribute('role','status');
-  async function action(b,fn){b.disabled=true;try{await fn();if(key===context()&&current===generation)await refresh();}catch(e){if(key===context()&&current===generation)error.textContent=e.message||'Не удалось выполнить действие';}finally{b.disabled=false;}}
+  const workError=node(activity,'p','');workError.setAttribute('role','status');
+  const report=t=>{error.textContent=t;workError.textContent=t;};
+  const labels={draft:'Черновик',open:'Идёт набор',late_registration:'Поздняя регистрация',paused:'Пауза',in_progress:'В работе',closed:'Закрыт'};
+  async function action(b,fn){if(key!==context()||current!==generation)return;b.disabled=true;report('');try{await fn();if(key===context()&&current===generation)await refresh();}catch(e){if(key===context()&&current===generation)report(e.message||'Не удалось выполнить действие');}finally{b.disabled=false;}}
   node(network,'h2','Открытые проекты Grid');
   for(const item of data.listings){
    const card=node(network,'article');card.className='dna-passport';
-   node(card,'h3',item.title);node(card,'p',item.status+' · '+(item.region||''));
+   node(card,'h3',item.title);node(card,'p',(labels[item.status]||item.status)+' · '+(item.region||'')+(item.starts_on?' · '+item.starts_on:''));
    const detail=node(card,'div');detail.hidden=true;
-   const open=button(card,'Открыть Case',async()=>{open.disabled=true;try{await api.view(item.id);if(key!==context()||current!==generation)return;detail.hidden=false;open.hidden=true;}catch(e){if(key===context()&&current===generation)error.textContent=e.message||'Не удалось открыть Case';}finally{open.disabled=false;}});
+   const open=button(card,'Открыть Case',async()=>{if(key!==context()||current!==generation)return;open.disabled=true;try{await api.view(item.id);if(key!==context()||current!==generation)return;detail.hidden=false;open.hidden=true;}catch(e){if(key===context()&&current===generation)error.textContent=e.message||'Не удалось открыть Case';}finally{open.disabled=false;}});
    node(detail,'p',item.description||'');
    for(const role of item.roles||[]){
     node(detail,'h4',role.name+' · '+role.remaining+' мест');
@@ -34,6 +37,36 @@ export function setupGridNetwork(el,api,context){
   }
   if(!data.listings.length)node(network,'p','Пока нет открытых публикаций.');
   node(activity,'h2','Моя активность в Grid');
+  if(Array.isArray(data.owned_cases)&&data.owned_cases.length){
+   const editor=node(activity,'details');node(editor,'summary','Мои публикации · создать / изменить');
+   const field=(root,label,tag='input',type='text')=>{const wrap=node(root,'label',label);const input=node(wrap,tag);if(tag==='input')input.type=type;return input;};
+   const choice=field(editor,'Рабочий Case','select');
+   for(const c of data.owned_cases){const o=node(choice,'option',c.title||c.label);o.value=c.id;}
+   const title=field(editor,'Название проекта');title.maxLength=160;title.required=true;
+   const region=field(editor,'Город / район');region.maxLength=120;
+   const description=field(editor,'Описание и объём работ','textarea');description.maxLength=2000;
+   const date=field(editor,'Начало работ','input','date');
+   const state=field(editor,'Статус','select');
+   for(const [k,v] of Object.entries(labels)){const o=node(state,'option',v);o.value=k;}
+   const visible=field(editor,'Показывать в Grid','input','checkbox');
+   node(editor,'p','В Grid видны только указанные здесь сведения. Не добавляйте личные данные заказчика или внутренние цены.');
+   const roles=node(editor,'div');const roleRows=[];
+   function addRole(name='',capacity=1,locked=false){const row=node(roles,'div');row.className='grid-role-row';const n=field(row,'Позиция');n.value=name;n.maxLength=120;n.required=true;n.disabled=locked;const q=field(row,'Мест','input','number');q.min=1;q.max=1000;q.step=1;q.value=capacity;q.disabled=locked;roleRows.push({n,q});}
+   const add=button(editor,'Добавить позицию',()=>{if(roleRows.length<20)addRole();});
+   function fill(){const c=data.owned_cases.find(x=>x.id===choice.value);if(!c)return;
+    title.value=c.title||'';region.value=c.region||'';description.value=c.description||'';date.value=c.starts_on||'';state.value=c.status||'draft';visible.checked=c.visible===true;roles.replaceChildren();roleRows.length=0;
+    for(const r of c.roles||[])addRole(r.name,r.capacity,true);
+    add.hidden=!!c.listing;if(!c.listing)addRole();
+    visible.disabled=state.value==='draft';
+   }
+   state.onchange=()=>{visible.disabled=state.value==='draft';if(visible.disabled)visible.checked=false;};
+   choice.onchange=fill;fill();
+   const save=button(editor,'Сохранить публикацию',()=>action(save,async()=>{
+    if(!title.value.trim()||roleRows.some(({n,q})=>!n.value.trim()||!Number.isInteger(Number(q.value))||Number(q.value)<1||Number(q.value)>1000))throw Error('Заполните название и позиции');
+    if(visible.checked&&!window.confirm('Показать эту карточку всем зарегистрированным участникам Grid?'))return;
+    await api.publish({case_id:choice.value,title:title.value.trim(),region:region.value.trim(),description:description.value,starts_on:date.value,status:state.value,visible:visible.checked,roles:roleRows.map(({n,q})=>({name:n.value.trim(),capacity:Number(q.value)}))});
+   }));
+  }
   node(activity,'h3','Недавно просмотренные');
   for(const x of data.recent)node(activity,'p',x.title||'Объект больше недоступен');
   node(activity,'h3','Мои заявки');
