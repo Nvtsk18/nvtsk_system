@@ -1,0 +1,112 @@
+"""Browser acceptance against an isolated Supabase stack with actual Auth and Storage."""
+import functools
+import json
+import os
+import re
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+app = Path(__file__).resolve().parents[1]
+base = os.environ["API_URL"].rstrip("/")
+assert urlsplit(base).hostname in ("localhost", "127.0.0.1", "::1")
+fixture = json.loads(Path(os.environ["PILOT_FIXTURE"]).read_text())
+output = Path(os.environ.get("QA_IMAGES", "/tmp/nvtsk-pilot"))
+output.mkdir(exist_ok=True, parents=True)
+
+class LocalApp(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if urlsplit(self.path).path != "/cloud-client.js":
+            return super().do_GET()
+        source = (app / "cloud-client.js").read_text()
+        for name, value in (("cloudUrl", base), ("cloudKey", os.environ["ANON_KEY"])):
+            source = re.sub(r"export const "+name+r"='[^']*';", "export const "+name+"="+json.dumps(value)+";", source)
+        content = source.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+    def log_message(self, *_):
+        pass
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(LocalApp, directory=str(app)))
+Thread(target=server.serve_forever, daemon=True).start()
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chrome")
+    errors=[]
+    def login(role):
+        context=browser.new_context(viewport={"width":390,"height":844},service_workers="block")
+        page=context.new_page()
+        page.set_default_timeout(20000)
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        page.on("dialog",lambda d:d.accept())
+        page.goto(f"http://127.0.0.1:{server.server_port}/cloud.html")
+        page.locator("#email").fill(fixture[role])
+        page.locator("#password").fill(fixture["password"])
+        page.locator("#login").click()
+        expect(page.locator("#workspace")).to_be_visible()
+        return context,page
+    def tab(page,name):
+        page.locator(f'#cloudNav button[data-tab="{name}"]').click()
+    ownerctx,owner=login("owner")
+    tab(owner,"workspace")
+    expect(owner.locator("#gridActivity")).to_be_visible()
+    before=owner.locator("#caseid option").count()
+    owner.locator("#budget").fill("10000")
+    owner.locator("#case").click()
+    expect(owner.locator("#caseid option")).to_have_count(before+1)
+    expect(owner.locator("#gridActivity details select").first.locator("option")).to_have_count(before+1)
+    newcase=owner.locator("#caseid option").last.get_attribute("value")
+    editor=owner.locator("#gridActivity details").first
+    editor.locator("summary").click()
+    editor.get_by_label("Рабочий Case").select_option(newcase)
+    editor.get_by_label("Название проекта").fill("QA Grid · 30 modules")
+    editor.get_by_label("Город / район").fill("Stockach")
+    editor.get_by_label("Описание и объём работ").fill("30 PV modules")
+    editor.get_by_label("Позиция",exact=True).fill("DC монтаж")
+    editor.get_by_label("Мест",exact=True).fill("1")
+    editor.get_by_label("Статус").select_option("open")
+    editor.get_by_label("Показывать в Grid").check()
+    editor.get_by_role("button",name="Сохранить публикацию").click()
+    expect(owner.locator("#gridNetwork").get_by_role("heading",name="QA Grid · 30 modules")).to_have_count(1)
+    workerctx,worker=login("outsider")
+    tab(worker,"grid")
+    expect(worker.locator("#gridLiveMap")).to_be_visible()
+    worker.locator("#gridLiveMap").get_by_role("button",name="Stockach · 1 проектов").click()
+    worker.locator("#gridLiveMap").get_by_role("button",name="QA Grid · 30 modules").click()
+    card=worker.locator("#gridNetwork article").filter(has_text="QA Grid · 30 modules")
+    expect(card.get_by_role("button",name="Участвовать")).to_be_visible()
+    card.get_by_role("button",name="Участвовать").click()
+    tab(worker,"workspace")
+    expect(worker.locator("#gridActivity")).to_contain_text("Ожидает подтверждения")
+    expect(worker.locator("#gridActivity")).to_contain_text("QA Grid · 30 modules")
+    tab(owner,"grid")
+    tab(owner,"workspace")
+    incoming=owner.locator("#gridActivity article").filter(has_text="QA Grid · 30 modules")
+    incoming.get_by_role("button",name="Подтвердить",exact=True).click()
+    expect(incoming.get_by_role("button",name="Подтвердить",exact=True)).to_have_count(0)
+    tab(worker,"grid")
+    tab(worker,"workspace")
+    active=worker.locator("#gridActivity article").filter(has_text="QA Grid · 30 modules")
+    expect(active).to_be_visible()
+    active.get_by_text("Открыть участие").click()
+    expect(active).to_contain_text("30 PV modules")
+    for width in (320,375,390,430,1440):
+        worker.set_viewport_size({"width":width,"height":844})
+        tab(worker,"grid")
+        expect(worker.locator("#gridLiveMap")).to_be_visible()
+        assert worker.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+        tab(worker,"workspace")
+        expect(worker.locator("#gridActivity")).to_be_visible()
+        assert worker.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+        if width in (390,1440):worker.screenshot(path=output/f"grid-participation-{width}.png")
+    assert not errors,errors
+    workerctx.close()
+    ownerctx.close()
+    browser.close()
+server.shutdown()
+print("Grid browser cycle passed: Case, publish, map, apply, approve, personal participation, five widths.")
