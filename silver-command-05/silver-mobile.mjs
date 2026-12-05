@@ -3,7 +3,7 @@ export function enhanceSilver(el,mobile){
  const nav=el('cloudNav'),atlas=el('atlas'),caseLinks=el('caseLinks');
  const node=(p,t,v)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;p.append(n);return n;};
  const button=(p,label,fn)=>{const b=node(p,'button',label);b.type='button';b.addEventListener('click',fn);return b;};
- const home=document.createElement('section');home.id='silverHome';home.hidden=true;
+ const home=document.createElement('section');home.id='silverHome';home.hidden=true;atlas.before(home);
  const headline=node(home,'div');headline.className='silver-heading';
  node(headline,'small','NVTSK / WORKSPACE');node(headline,'h1','Моя работа');node(headline,'p','Проекты, команда и ресурсы');
  const scope=el('spaces').closest('label');if(scope)home.append(scope);
@@ -17,7 +17,6 @@ export function enhanceSilver(el,mobile){
  const toolbar=document.createElement('div');toolbar.id='silverToolHeader';toolbar.hidden=true;
  const back=button(toolbar,'‹ Назад',()=>show(returnTab));back.className='silver-back';
  const crumb=node(toolbar,'div');const toolTitle=node(crumb,'strong');const toolScope=node(crumb,'small');
- home.before(toolbar); // inserted again once home is in the DOM
  const original=mobile.show;
  const drawer=document.createElement('aside');drawer.id='silverSidePanel';drawer.hidden=true;drawer.setAttribute('aria-label','Рабочая панель');
  const body=node(drawer,'div');body.className='silver-panel-body';
@@ -119,7 +118,7 @@ export function enhanceSilver(el,mobile){
  tile(actions,'time','Рабочее время','Часы и подтверждения','workDate');
  const projectHeader=node(home,'div');projectHeader.className='silver-section-heading';node(projectHeader,'h2','Мои объекты');
  const oldTitle=caseLinks.previousElementSibling;if(oldTitle?.tagName==='H3')oldTitle.remove();
- home.append(caseLinks);atlas.before(home);
+ home.append(caseLinks);
  const tabs=document.createElement('div');tabs.id='silverCaseNav';
  const caseBtn=button(tabs,'Создание Case',()=>select('case'));
  const shardBtn=button(tabs,'Работа с Shard',()=>select('shard'));
