@@ -6,3 +6,16 @@ body>main{padding-inline:12px}section{padding:14px;border-radius:20px;background
 #cloudNav{background:#11151bf5;backdrop-filter:blur(12px)}#cloudNav button{min-height:44px;font-size:clamp(11px,3vw,14px);overflow-wrap:anywhere}#cloudNav button[aria-pressed=true]{border-radius:12px}
 #atlas iframe{height:clamp(300px,52dvh,520px)}#atlas .toggle button{flex:1}#caseLinks button{text-align:left}#silverCaseNav{display:flex;gap:8px}#silverCaseNav button{flex:1;min-width:0}#silverCaseNav button[aria-pressed=true]{font-weight:700}
 #budget,#value,#evidence,#caseid,#shardid{scroll-margin-top:85px}button:focus-visible{outline:2px solid #dbe9ff;outline-offset:2px} @media(max-width:350px){section{padding:10px}.silver-actions{gap:5px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Grid / Workspace split: three primary destinations and a separate messenger. */
+#cloudNav{align-items:center;gap:12px;padding-top:8px}
+#cloudNav button{flex:1;min-height:48px}
+#cloudNav [data-tab="grid"]{flex:0 0 68px;width:68px;min-height:58px;border-radius:22px;background:linear-gradient(145deg,#f0f4f8,#8492a3);color:#101318;font-weight:800;letter-spacing:.07em;border:1px solid #e3eaf0;box-shadow:0 4px 18px #0007}
+#cloudNav [data-tab="grid"][aria-pressed=true]{border-radius:22px;box-shadow:0 0 0 2px #cbd9eb,0 4px 18px #0007}
+.silver-top-actions{display:flex;justify-content:flex-end}
+.silver-top-actions button{width:auto;max-width:100%;font-size:.8rem}
+#silverHome h2{margin-top:20px}
+#silverHome .silver-actions button{min-height:54px}
+#atlas iframe{height:clamp(300px,65dvh,760px)}
+.silver-grid-hint{font-size:.8rem;color:var(--muted)}
+#silverManagement .silver-actions{margin-top:12px}

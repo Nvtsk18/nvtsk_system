@@ -1,7 +1,7 @@
 export function setupMobile(el) {
   const sections = {
-    grid: [el('atlas'), el('skills').closest('section')],
-    workspace: ['create','budget','sku','pay'].map(id=>el(id).closest('section')),
+    grid: [el('atlas')],
+    workspace: ['create','budget','skills','sku','pay'].map(id=>el(id).closest('section')),
     messages: [el('island')],
     profile: [el('dna'), el('logout')]
   };

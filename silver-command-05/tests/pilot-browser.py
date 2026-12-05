@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     page.on("response",lambda r: print("API",r.status,urlsplit(r.url).path,flush=True) if r.status>=400 and r.url.startswith(base) else None)
     page.goto(f"http://127.0.0.1:{server.server_port}/cloud.html")
     def tab(name):
-        page.locator(f'nav [data-tab="{name}"]').click()
+        page.locator(f'button[data-tab="{name}"]').click()
     def login(role):
         page.locator("#email").fill(fixture[role])
         page.locator("#password").fill(fixture["password"])
