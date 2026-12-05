@@ -19,3 +19,5 @@ body>main{padding-inline:12px}section{padding:14px;border-radius:20px;background
 #atlas iframe{height:clamp(300px,65dvh,760px)}
 .silver-grid-hint{font-size:.8rem;color:var(--muted)}
 #silverManagement .silver-actions{margin-top:12px}
+
+#gridNetwork,#gridActivity{margin-top:12px;box-shadow:none}#gridNetwork article h4{margin:12px 0 4px}#gridActivity article{border-top:1px solid var(--line);padding-top:8px}

@@ -10,6 +10,7 @@ import {authenticatedQueue} from './offline-auth.mjs';
 import {dnaEvents} from './dna-events.mjs';
 import {setupMobile,metrics} from './cloud-mobile.mjs';
 import {enhanceSilver} from './silver-mobile.mjs';
+import {setupGridNetwork} from './grid-network-ui.mjs';
 const {createClient} = window.supabase;
 import {connectCloud,cloudUrl,cloudKey} from "./cloud-client.js";
 import {planActions,confirmAction} from "./adaptive-actions.mjs";
@@ -40,7 +41,10 @@ const mayManage=()=>['owner','manager'].includes(workspaceRole);
 let refreshSequence=0;let queue=null, epoch=0, dnaChannel=null, dnaPoll=null;
 const dna=dnaEvents({context:()=>principal&&val('spaces')?JSON.stringify([epoch,principal,val('spaces'),val('caseid'),val('shardid')]):null,readers:{profile:refresh,team:teamRefresh,company:companyRefresh,finance:refreshFinance,time:timeRefresh,resource:resourceRefresh,learning:learnRefresh,adaptive:adaptiveRefresh},onError:(name,e)=>console.warn('DNA refresh',name,e.message)});
 const mutationKinds={pay:'payment',confirm:'payment',confirmTime:'time',logTime:'time',stockAdd:'resource',reserve:'resource',issue:'resource',cancelReserve:'resource',teamCreate:'team',teamJoin:'team',teamLeave:'team',teamAssign:'team',saveForecast:'learning',saveResult:'learning',saveFeedback:'learning',dealAccept:'deal',dealPropose:'deal',available:'availability'};
+const network=setupGridNetwork(el,api.network,()=>principal?JSON.stringify([epoch,principal]):null);
+el('cloudNav').addEventListener('click',()=>void network.refresh());
 function detach() {
+  network.clear();
   epoch++; workspaceRole=null;visibleShards=[]; el('postForm').hidden=true;el('postText').value='';el('postsList').replaceChildren(); ++adaptiveEpoch; ++dialogEpoch; clearDeal(); stopLive(); dna.reset(); if(dnaChannel)raw.removeChannel(dnaChannel);dnaChannel=null;clearInterval(dnaPoll);dnaPoll=null; queue?.close(); queue=null;
   el('queueStatus').textContent=''; el('uploadStatus').textContent='';
   el('evidence').value='';el('bankReference').value='';el('amount').value='';el('paymentid').value='';el('paymentHistory').replaceChildren();el('financeEntry').hidden=true; el('inviteCode').textContent='';
@@ -150,7 +154,7 @@ el('postForm').addEventListener('submit',async event=>{
   el('postText').value='';el('postForm').hidden=true;await refreshPosts();
  }catch(e){if(ticket===epoch)status(e.message);}finally{el('publishPost').disabled=false;}
 });
-async function load(){detach();const previousWorkspace=val('spaces'),ticket=epoch,s=await c.session();if(ticket!==epoch)return;principal=s.session?.user.id??null;el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;if(s.session)el("password").value="";el("data").textContent="";el("spaces").replaceChildren();if(s.session){const spaces=await c.workspaces();if(ticket!==epoch)return;for(const w of spaces){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}if(spaces.some(w=>w.id===previousWorkspace))el("spaces").value=previousWorkspace;if(!spaces.length)mobile.show("workspace");if(!el("mapFrame").hasAttribute("src"))el("mapFrame").src="index.html#map-bodensee";await attach();await flushQueue();await refresh();}}
+async function load(){detach();const previousWorkspace=val('spaces'),ticket=epoch,s=await c.session();if(ticket!==epoch)return;principal=s.session?.user.id??null;el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;if(s.session)el("password").value="";el("data").textContent="";el("spaces").replaceChildren();if(s.session){const spaces=await c.workspaces();if(ticket!==epoch)return;for(const w of spaces){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}if(spaces.some(w=>w.id===previousWorkspace))el("spaces").value=previousWorkspace;if(!spaces.length)mobile.show("workspace");if(!el("mapFrame").hasAttribute("src"))el("mapFrame").src="index.html#map-bodensee";await attach();await flushQueue();await refresh();void network.refresh();}}
 bind("login",async()=>{if(!el("credentials").reportValidity())return false;await c.signIn(val("email"),val("password"));await load();});
 bind("signup",async()=>{if(!el("credentials").reportValidity())return false;await c.signUp(val("email"),val("password"));await load();if(! (await c.session()).session)alert("Подтвердите email перед входом");});
 bind("logout",async()=>{detach();el("workspace").hidden=true;try{await c.signOut();}finally{location.reload();}});

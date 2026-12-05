@@ -1,3 +1,4 @@
+import {participationAPI} from './grid-network-api.mjs';
 import {mediaEngine} from './media-engine.mjs';
 export function unifiedAPI(client){
 const rpc=async(name,args={})=>{const {data,error}=await client.rpc(name,args);if(error)throw error;return data;};
@@ -14,6 +15,7 @@ time:{list:w=>rpc('list_work_logs',{w}),log:(i,s,d,m)=>rpc('log_work',{i,s,d,m})
 teams:{list:w=>rpc('team_list',{w}),assignment:c=>rpc('case_team',{c})},
 company:{read:w=>rpc('company_dna',{w})},
 learning:{history:w=>rpc('learning_history',{w})},
+network:participationAPI(rpc),
 grid:{posts:w=>rpc('workspace_grid_feed',{w}),publish:(w,i,message)=>rpc('publish_grid_post',{w,i,message}),availability:(w,skills,minutes)=>rpc('grid_set_availability',{w,skills,minutes}),candidates:(c,skills,minutes)=>rpc('grid_candidates',{c,required_skills:skills,required_minutes:minutes}),readiness:(c,bom,skills,minutes,b,e,transport)=>rpc('grid_readiness',{c,bom,skills,minutes,b,e,transport})}
 });
 }
