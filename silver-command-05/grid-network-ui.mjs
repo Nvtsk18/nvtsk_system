@@ -7,12 +7,14 @@ export function setupGridNetwork(el,api,context){
  const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
  const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
  let generation=0;
+ function busy(value){for(const root of [network,activity,liveMap])root.setAttribute('aria-busy',String(value));}
+ busy(false);
  const node=(parent,tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;parent.append(n);return n;};
  const button=(parent,label,fn)=>{const b=node(parent,'button',label);b.type='button';b.onclick=fn;return b;};
- function clear(){generation++;network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;}
+ function clear(){generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;}
  async function refresh(){
   const key=context();if(!key){clear();return;}
-  const current=++generation;
+  const current=++generation;busy(true);
   let data;try{data=await api.snapshot();}catch(e){if(current===generation){clear();console.warn('Grid network unavailable',e.code||e.message);}return;}
   if(current!==generation||key!==context())return;
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
@@ -83,6 +85,7 @@ export function setupGridNetwork(el,api,context){
   for(const x of data.incoming||[]){const c=node(activity,'article');node(c,'p',x.title+' · '+x.role+' · '+x.representative_label);
    if(x.status==='pending'){const yes=button(c,'Подтвердить',()=>action(yes,()=>api.decide(x.id,'approved')));const no=button(c,'Отклонить',()=>action(no,()=>api.decide(x.id,'declined')));}
   }
+  busy(false);
  }
  return {refresh,clear};
 }

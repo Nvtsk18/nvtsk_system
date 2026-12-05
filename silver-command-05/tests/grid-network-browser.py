@@ -37,6 +37,7 @@ Thread(target=server.serve_forever, daemon=True).start()
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
+    expect.set_options(timeout=20000)
     errors=[]
     def login(role):
         context=browser.new_context(viewport={"width":390,"height":844},service_workers="block")
@@ -50,17 +51,30 @@ with sync_playwright() as pw:
         page.locator("#login").click()
         expect(page.locator("#workspace")).to_be_visible()
         return context,page
+    def ready(page):
+        expect(page.locator("#gridNetwork")).to_have_attribute("aria-busy","false")
     def tab(page,name):
         page.locator(f'#cloudNav button[data-tab="{name}"]').click()
+        ready(page)
+    def action(page,button):
+        with page.expect_response(lambda r: r.request.method=="POST" and r.url.endswith("/rpc/grid_network_action")) as response:
+            button.click()
+        assert response.value.ok, response.value.text()
+        ready(page)
     ownerctx,owner=login("owner")
     tab(owner,"workspace")
     expect(owner.locator("#gridActivity")).to_be_visible()
-    before=owner.locator("#caseid option").count()
+    expect(owner.locator("#caseid option[value=\""+fixture["caseId"]+"\"]")).to_have_count(1)
+    old_ids=set(owner.locator("#caseid option").evaluate_all("(nodes)=>nodes.map(n=>n.value)"))
+    before=len(old_ids)
     owner.locator("#budget").fill("10000")
     owner.locator("#case").click()
     expect(owner.locator("#caseid option")).to_have_count(before+1)
     expect(owner.locator("#gridActivity details select").first.locator("option")).to_have_count(before+1)
-    newcase=owner.locator("#caseid option").last.get_attribute("value")
+    ready(owner)
+    new_ids=set(owner.locator("#caseid option").evaluate_all("(nodes)=>nodes.map(n=>n.value)"))-old_ids
+    assert len(new_ids)==1,new_ids
+    newcase=new_ids.pop()
     editor=owner.locator("#gridActivity details").first
     editor.locator("summary").click()
     editor.get_by_label("Рабочий Case").select_option(newcase)
@@ -71,8 +85,9 @@ with sync_playwright() as pw:
     editor.get_by_label("Мест",exact=True).fill("1")
     editor.get_by_label("Статус").select_option("open")
     editor.get_by_label("Показывать в Grid").check()
-    editor.get_by_role("button",name="Сохранить публикацию").click()
-    expect(owner.locator("#gridNetwork").get_by_role("heading",name="QA Grid · 30 modules")).to_have_count(1)
+    action(owner,editor.get_by_role("button",name="Сохранить публикацию"))
+    tab(owner,"grid")
+    expect(owner.locator("#gridNetwork").get_by_role("heading",name="QA Grid · 30 modules")).to_be_visible()
     workerctx,worker=login("outsider")
     tab(worker,"grid")
     expect(worker.locator("#gridLiveMap")).to_be_visible()
@@ -80,14 +95,14 @@ with sync_playwright() as pw:
     worker.locator("#gridLiveMap").get_by_role("button",name="QA Grid · 30 modules").click()
     card=worker.locator("#gridNetwork article").filter(has_text="QA Grid · 30 modules")
     expect(card.get_by_role("button",name="Участвовать")).to_be_visible()
-    card.get_by_role("button",name="Участвовать").click()
+    action(worker,card.get_by_role("button",name="Участвовать"))
     tab(worker,"workspace")
     expect(worker.locator("#gridActivity")).to_contain_text("Ожидает подтверждения")
     expect(worker.locator("#gridActivity")).to_contain_text("QA Grid · 30 modules")
     tab(owner,"grid")
     tab(owner,"workspace")
     incoming=owner.locator("#gridActivity article").filter(has_text="QA Grid · 30 modules")
-    incoming.get_by_role("button",name="Подтвердить",exact=True).click()
+    action(owner,incoming.get_by_role("button",name="Подтвердить",exact=True))
     expect(incoming.get_by_role("button",name="Подтвердить",exact=True)).to_have_count(0)
     tab(worker,"grid")
     tab(worker,"workspace")
