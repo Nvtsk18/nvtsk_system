@@ -125,6 +125,23 @@ with sync_playwright() as pw:
     expect(page.locator("#uploadStatus")).to_contain_text("Фотоотчёт сдан")
     expect(page.locator("#submit")).not_to_be_visible()
     expect(page.locator("#shardActionStatus")).to_contain_text("ожидает Master")
+    page.locator("#caseDocuments").click()
+    expect(page.locator("#caseDocumentList")).to_contain_text("roof.webp")
+    with page.expect_download() as download:
+        page.locator("#caseDocumentList").locator("article").filter(has_text="roof.webp").first.get_by_role("button",name="Скачать").click()
+    assert download.value.suggested_filename=="roof.webp"
+    page.locator("#shardContact").click()
+    expect(page.locator("#silverSidePanel")).to_have_attribute("data-side","right")
+    expect(page.locator("#dialogScopeLabel")).to_contain_text("Shard "+shard[:8])
+    page.locator("#contactRecipient").select_option(label=page.locator("#contactRecipient option").filter(has_text="owner").first.text_content())
+    page.locator("#newdialog").click()
+    expect(page.locator("#dialogs option")).to_have_count(1)
+    page.locator("#message").fill("Проверка фотоотчёта")
+    page.locator("#sendmessage").click()
+    expect(page.locator("#messages")).to_contain_text("Проверка фотоотчёта")
+    page.locator("#returnCase").click()
+    expect(page.locator("#silverSidePanel")).to_have_attribute("data-side","left")
+    expect(page.locator("#shardid")).to_have_value(shard)
     assert len(requests)==1, "Retry registered additional evidence"
     logout()
     login("outsider")
