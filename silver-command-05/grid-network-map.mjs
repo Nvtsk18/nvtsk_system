@@ -13,6 +13,7 @@ export function locateListing(listing){
 }
 export function renderNetworkMap(root,listings,onOpen){
  const node=(p,t,v)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;p.append(n);return n;};
+ const previousRegion=root.dataset.region,previousCity=root.dataset.city;
  root.replaceChildren();
  node(root,'h3','Карта Grid');
  node(root,'p','Реальные публикации · приблизительно по городу');
@@ -20,17 +21,18 @@ export function renderNetworkMap(root,listings,onOpen){
  const map=node(root,'div');map.className='grid-live-map';
  const list=node(root,'div');list.className='grid-live-list';
  const located=listings.map(item=>({item,position:locateListing(item)}));
- function show(region){
+ function show(region,selectedCity=null){
+  root.dataset.region=region.id;delete root.dataset.city;
   map.replaceChildren();list.replaceChildren();
   for(const b of controls.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.region===region.id));
   const img=node(map,'img');img.src=region.image;img.alt='Карта '+region.label;
   const groups=new Map();
   for(const x of located.filter(x=>x.position?.region===region.id)){const city=x.position.city;if(!groups.has(city))groups.set(city,[]);groups.get(city).push(x);}
-  for(const [city,items] of groups){const p=items[0].position,b=node(map,'button',String(items.length));b.type='button';b.className='grid-live-pin';b.style.left=p.x+'%';b.style.top=p.y+'%';b.setAttribute('aria-label',city+' · '+items.length+' проектов');b.onclick=()=>{list.replaceChildren();node(list,'h4',city);for(const {item} of items){const link=node(list,'button',item.title);link.type='button';link.onclick=()=>onOpen(item.id);}};}
+  for(const [city,items] of groups){const p=items[0].position,b=node(map,'button',String(items.length));b.type='button';b.className='grid-live-pin';b.style.left=p.x+'%';b.style.top=p.y+'%';b.setAttribute('aria-label',city+' · '+items.length+' проектов');b.onclick=()=>{root.dataset.city=city;list.replaceChildren();node(list,'h4',city);for(const {item} of items){const link=node(list,'button',item.title);link.type='button';link.onclick=()=>onOpen(item.id);}};if(city===selectedCity)b.click();}
   if(!groups.size)node(list,'p','В этом регионе пока нет опубликованных проектов.');
  }
  for(const r of regions){const b=node(controls,'button',r.label);b.type='button';b.dataset.region=r.id;b.onclick=()=>show(r);}
- show(regions[0]);
+ show(regions.find(r=>r.id===previousRegion)||regions[0],previousCity);
  const missing=located.filter(x=>!x.position);
  if(missing.length)node(root,'p',missing.length+' публикаций без точки на карте — доступны в списке ниже.');
 }
