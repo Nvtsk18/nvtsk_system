@@ -119,6 +119,17 @@ export function setupGridNetwork(el,api,context,hooks={}){
    openers.set(item.id,()=>{if(detail.hidden&&!open.disabled)open.click();});
    if(previousId===item.id){previewExpanded=previousExpanded;present(true);}
    node(detail,'p',item.description||'');
+   const own=(data.owned_cases||[]).find(x=>x.listing===item.id);
+   // Only a Case already available in the current authorized workspace can open its private tools.
+   if(own&&Array.from(el('caseid').options).some(o=>o.value===own.id)){
+    button(detail,'Открыть Case полностью',()=>{
+     if(key!==context()||current!==generation)return;
+     if(!Array.from(el('caseid').options).some(o=>o.value===own.id))return;
+     closePreview(false);el('caseid').value=own.id;el('caseid').dispatchEvent(new Event('change'));
+     el('caseLinks').querySelectorAll('[data-case-id]').forEach(b=>{if(b.dataset.caseId===own.id)b.click();});
+    });
+   }
+   node(detail,'small','Фото, PDF и условия оплаты пока не передаются в публичную карточку.');
    for(const role of item.roles||[]){
     node(detail,'h4',role.name+' · '+role.remaining+' мест');
     if(!['open','late_registration'].includes(item.status)||role.remaining<1)continue;
