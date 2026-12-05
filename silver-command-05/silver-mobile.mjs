@@ -27,7 +27,9 @@ export function enhanceSilver(el,mobile){
  expand.setAttribute('aria-label','Развернуть панель');expand.setAttribute('aria-expanded','false');
  const close=button(toolbar,'×',()=>show('grid'));close.setAttribute('aria-label','Закрыть панель');
  const css=document.createElement('style');css.textContent=
- '#silverSidePanel{position:fixed;inset:0 auto 0 0;width:50vw;max-width:100%;z-index:19;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:linear-gradient(150deg,#252c36,#15191f);border:1px solid #66717e;border-radius:0 16px 16px 0;box-shadow:8px 0 24px #0008;padding:max(8px,env(safe-area-inset-top)) 8px max(14px,env(safe-area-inset-bottom));overflow-wrap:anywhere;animation:silverPanelLeft .22s ease-out}'+
+ '#silverSidePanel{position:fixed;inset:0 auto calc(76px + env(safe-area-inset-bottom)) 0;width:50vw;max-width:100%;z-index:19;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:linear-gradient(150deg,#252c36,#15191f);border:1px solid #66717e;border-radius:0 16px 16px 0;box-shadow:8px 0 24px #0008;padding:max(8px,env(safe-area-inset-top)) 8px max(14px,env(safe-area-inset-bottom));overflow-wrap:anywhere;animation:silverPanelLeft .22s ease-out}'+
+ '#cloudNav{z-index:25}'+
+ '.grid-quick-view{bottom:calc(76px + env(safe-area-inset-bottom))!important}'+
  '#silverSidePanel[data-side=right]{left:auto;right:0;border-radius:16px 0 0 16px;animation-name:silverPanelRight}'+
  '#silverSidePanel[data-expanded=true]{width:100vw;border-radius:0}'+
  '#silverSidePanel #silverToolHeader{position:sticky;top:0;z-index:2;background:#1b2028;display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:6px 0;touch-action:pan-y}'+
