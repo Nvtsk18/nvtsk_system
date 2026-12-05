@@ -6,7 +6,28 @@ export function setupGridNetwork(el,api,context,hooks={}){
  el('atlas').append(network);el('silverHome').append(activity);
  const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
  const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
- let generation=0;
+ let generation=0, activePreview=null, activeId=null, previewExpanded=false, previewFocus=null;
+ const style=document.createElement('style');
+ style.textContent=`
+ .grid-quick-view{position:fixed;top:0;bottom:0;left:0;width:50vw;max-width:100vw;z-index:20;overflow:auto;overscroll-behavior:contain;padding:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom));background:linear-gradient(150deg,#252c36,#15191f);border:1px solid #66717e;border-radius:0 16px 16px 0;box-shadow:10px 0 30px #0009;overflow-wrap:anywhere;animation:gridQuickIn .22s ease-out}
+ .grid-quick-view[data-expanded="true"]{width:100vw;border-radius:0}
+ .grid-quick-controls{position:sticky;top:0;background:#1b2028;display:flex;gap:4px;flex-wrap:wrap;z-index:1}
+ .grid-quick-controls button{width:auto;flex:1 1 70px;font-size:.75rem;padding:6px;min-width:0}
+ .grid-quick-view h3{font-size:1.05rem}
+ @keyframes gridQuickIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+ @media(prefers-reduced-motion:reduce){.grid-quick-view{animation:none}}
+ `;
+ document.head.append(style);
+ function closePreview(restoreFocus=true){
+  const old=activePreview;activePreview=null;activeId=null;previewExpanded=false;
+  if(old){old.detail.hidden=true;old.open.hidden=false;}
+  const focus=previewFocus;previewFocus=null;
+  if(restoreFocus&&focus?.isConnected)focus.focus({preventScroll:true});
+ }
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activePreview){e.preventDefault();closePreview();}});
+ el('cloudNav').addEventListener('click',()=>closePreview(false));
+ el('spaces').addEventListener('change',()=>closePreview(false));
+ el('logout').addEventListener('click',()=>closePreview(false));
  const create=document.createElement('section');create.id='gridCaseCreate';create.hidden=true;create.dataset.enabled='false';el('silverHome').after(create);
  function busy(value){for(const root of [network,activity,liveMap])root.setAttribute('aria-busy',String(value));}
  busy(false);
@@ -59,7 +80,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
   }catch(err){if(valid()){draftStatus.textContent=committed?'Case сохранён. Обновите Workspace.':(err.message||'Не удалось сохранить Case');}}
   finally{inflight=false;if(valid())saveDraft.disabled=false;}
  });
- function clear(){create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
+ function clear(){closePreview(false);create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
  async function refresh(){
   const key=context();if(!key){clear();return;}
   const current=++generation;busy(true);
@@ -67,21 +88,36 @@ export function setupGridNetwork(el,api,context,hooks={}){
   if(current!==generation||key!==context())return;
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
   syncDraft(data);
+  const previousId=activeId,previousExpanded=previewExpanded;activePreview=null;
   network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=liveMap.hidden=false;demo.hidden=true;if(demoLabel)demoLabel.hidden=true;el('silverGridHint').textContent='Открытые проекты · выбирайте позицию на карте или в списке.';
   for(const b of el('caseLinks').querySelectorAll('[data-case-id]')){const c=(data.owned_cases||[]).find(c=>c.id===b.dataset.caseId);if(c?.title)b.textContent=c.title;}
   const openers=new Map();
   const error=node(network,'p','');error.setAttribute('role','status');
   const workError=node(activity,'p','');workError.setAttribute('role','status');
-  const report=t=>{error.textContent=t;workError.textContent=t;};
+  const report=t=>{error.textContent=t;workError.textContent=t;const status=activePreview?.detail.querySelector('[role="status"]');if(status)status.textContent=t;};
   const labels={draft:'Черновик',open:'Идёт набор',late_registration:'Поздняя регистрация',paused:'Пауза',in_progress:'В работе',closed:'Закрыт'};
   async function action(b,fn){if(key!==context()||current!==generation)return;b.disabled=true;report('');try{await fn();if(key===context()&&current===generation)await refresh();}catch(e){if(key===context()&&current===generation)report(e.message||'Не удалось выполнить действие');}finally{b.disabled=false;}}
   node(network,'h2','Открытые проекты Grid');
   for(const item of data.listings){
    const card=node(network,'article');card.className='dna-passport';
    node(card,'h3',item.title);node(card,'p',(labels[item.status]||item.status)+' · '+(item.region||'')+(item.starts_on?' · '+item.starts_on:''));
-   const detail=node(card,'div');detail.hidden=true;
-   const open=button(card,'Открыть Case',async()=>{if(key!==context()||current!==generation)return;open.disabled=true;try{await api.view(item.id);if(key!==context()||current!==generation)return;detail.hidden=false;open.hidden=true;}catch(e){if(key===context()&&current===generation)error.textContent=e.message||'Не удалось открыть Case';}finally{open.disabled=false;}});
-   openers.set(item.id,()=>{card.scrollIntoView({block:'start'});if(detail.hidden&&!open.disabled)open.click();});
+   const detail=node(card,'div');detail.hidden=true;detail.className='grid-quick-view';detail.setAttribute('role','region');detail.setAttribute('aria-label','Быстрый просмотр: '+item.title);
+   const controls=node(detail,'div');controls.className='grid-quick-controls';
+   const close=button(controls,'Закрыть',()=>closePreview());
+   const expand=button(controls,'Развернуть',()=>{previewExpanded=!previewExpanded;detail.dataset.expanded=String(previewExpanded);expand.textContent=previewExpanded?'Свернуть':'Развернуть';expand.setAttribute('aria-expanded',String(previewExpanded));});
+   expand.setAttribute('aria-expanded','false');
+   node(detail,'small','GRID / QUICK VIEW');node(detail,'h3',item.title);
+   node(detail,'p',(labels[item.status]||item.status)+' · '+(item.region||'')+(item.starts_on?' · '+item.starts_on:''));
+   const previewError=node(detail,'p','');previewError.setAttribute('role','status');
+   function present(restore=false){
+    if(!restore){closePreview(false);previewFocus=document.activeElement;}
+    activeId=item.id;activePreview={detail,open};detail.hidden=false;open.hidden=true;
+    detail.dataset.expanded=String(previewExpanded);expand.textContent=previewExpanded?'Свернуть':'Развернуть';expand.setAttribute('aria-expanded',String(previewExpanded));
+    if(!restore)close.focus({preventScroll:true});
+   }
+   const open=button(card,'Открыть Case',async()=>{if(key!==context()||current!==generation)return;present();open.disabled=true;try{await api.view(item.id);}catch(e){if(key===context()&&current===generation&&activeId===item.id)previewError.textContent=e.message||'Не удалось записать просмотр';}finally{open.disabled=false;}});
+   openers.set(item.id,()=>{if(detail.hidden&&!open.disabled)open.click();});
+   if(previousId===item.id){previewExpanded=previousExpanded;present(true);}
    node(detail,'p',item.description||'');
    for(const role of item.roles||[]){
     node(detail,'h4',role.name+' · '+role.remaining+' мест');
@@ -92,6 +128,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
     apply.disabled=!select.options.length;
    }
   }
+  if(!activePreview){activeId=null;previewExpanded=false;previewFocus=null;}
   renderNetworkMap(liveMap,data.listings,id=>openers.get(id)?.());
   if(!data.listings.length)node(network,'p','Пока нет открытых публикаций.');
   node(activity,'h2','Моя активность в Grid');
