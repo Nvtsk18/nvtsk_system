@@ -353,3 +353,28 @@
   .field-dock details>div { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); display:grid; grid-template-columns:1fr 1fr; gap:5px; width:min(320px,95vw); padding:8px; background:#18202e; border:1px solid #56647d; border-radius:12px; }
   .field-dock details:not([open])>div {display:none;}
 }
+
+
+/* RC13 Silver DNA / Vector Map: presentation-only, isolated review branch. */
+.home-profile-core { display:grid; gap:10px; margin:10px 0; min-width:0; }
+.vector-frame { margin:12px 0; padding:10px; border:1px solid #53606c; border-radius:14px; background:linear-gradient(145deg,#29333c,#151a20 45%,#202831); box-shadow:inset 0 1px 0 #ffffff22,0 6px 16px #00000030; }
+.vector-frame figcaption { display:flex; align-items:center; justify-content:space-between; gap:6px; color:#e4e9ef; font-size:12px; font-weight:650; letter-spacing:.12em; }
+.vector-frame figcaption small { color:#b6c1cb; font-size:11px; font-weight:400; letter-spacing:0; }
+.vector-frame .skill-vectors { width:100%; height:auto; min-height:130px; max-height:360px; background-color:#10171e; background-image:linear-gradient(#74899e20 1px,transparent 1px),linear-gradient(90deg,#74899e20 1px,transparent 1px); background-size:16px 16px; border-color:#465462; border-radius:8px; }
+.vector-frame .vector-node text { fill:#dfe9f3; font:600 10px system-ui,sans-serif; paint-order:stroke; stroke:#10171e; stroke-width:2px; stroke-linejoin:round; }
+.vector-frame .vector-node line,.vector-frame .vector-arrow { stroke:#bfd5ed; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+.vector-frame .vector-anchor { fill:#dfe8f2; }
+.vector-frame .vector-anchor-halo { fill:#94bce940; stroke:#a0bdd560; stroke-width:.7; }
+.vector-frame .declared .vector-anchor { fill:#10171e; stroke:#92a0ad; stroke-width:1.4; }
+.vector-frame .declared .vector-anchor-halo { fill:none; stroke:#71808d70; stroke-dasharray:2 2; }
+.vector-frame .declared text { fill:#a9b5c1; }
+.vector-key { display:flex; flex-wrap:wrap; gap:7px 14px; color:#c6d0da; font-size:11px; }
+.vector-key span { display:inline-flex; align-items:center; gap:6px; }
+.vector-key i { width:7px; height:7px; border-radius:50%; background:#dce7f3; }
+.vector-key .declared i { background:transparent; border:1px solid #92a0ad; }
+.vector-empty { position:relative; border:1px solid #465462; border-radius:12px; padding:12px; color:#c7d0da; text-align:center; background:#141c25; }
+.vector-empty svg { display:block; width:100%; height:96px; }
+.vector-empty .vector-guide { stroke:#71869b55; stroke-dasharray:4 4; fill:none; }
+.vector-empty .vector-anchor { fill:#c6d8e9; }
+.vector-empty p { font-size:12px; margin:0; }
+.skill-scopes button { min-height:44px; }
