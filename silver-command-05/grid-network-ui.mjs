@@ -7,6 +7,17 @@ export function setupGridNetwork(el,api,context,hooks={}){
  el('atlas').append(network);el('silverHome').append(activity);
  const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
  const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
+ const mapSwitch=document.createElement('button');
+ mapSwitch.id='gridMapSource';mapSwitch.type='button';mapSwitch.hidden=true;
+ el('mapPane').insertBefore(mapSwitch,liveMap);
+ let training=false;
+ function mapSource(){
+   const demoVisible=training||mapSwitch.hidden;
+   liveMap.hidden=demoVisible;demo.hidden=!demoVisible;if(demoLabel)demoLabel.hidden=!demoVisible;
+   mapSwitch.textContent=training?'Вернуться к рабочим объектам':'Посмотреть учебные объекты';
+   mapSwitch.setAttribute('aria-pressed',String(training));
+ }
+ mapSwitch.addEventListener('click',()=>{training=!training;mapSource();});
  let publicationDraft=null,publicationSelection=null;
  let generation=0, activePreview=null, activeId=null, previewExpanded=false, previewFocus=null,activeRepresentation=null;
  const style=document.createElement('style');
@@ -88,7 +99,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
   }catch(err){if(valid()){draftStatus.textContent=committed?'Case сохранён. Обновите Workspace.':(err.message||'Не удалось сохранить Case');}}
   finally{inflight=false;if(valid())saveDraft.disabled=false;}
  });
- function clear(){publicationDraft=null;publicationSelection=null;closePreview(false);create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
+ function clear(){publicationDraft=null;publicationSelection=null;closePreview(false);create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();mapSwitch.hidden=true;training=false;mapSource();el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
  async function refresh(){
   const key=context();if(!key){clear();return;}
   const current=++generation;busy(true);
@@ -97,7 +108,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
   syncDraft(data);
   const previousId=activeId,previousExpanded=previewExpanded;activePreview=null;
-  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=liveMap.hidden=false;demo.hidden=true;if(demoLabel)demoLabel.hidden=true;el('silverGridHint').textContent='Открытые проекты · выбирайте позицию на карте или в списке.';
+  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=false;mapSwitch.hidden=false;mapSource();el('silverGridHint').textContent='Открытые проекты · выбирайте позицию на карте или в списке.';
   for(const b of el('caseLinks').querySelectorAll('[data-case-id]')){const c=(data.owned_cases||[]).find(c=>c.id===b.dataset.caseId);if(c?.title)b.textContent=c.title;}
   const openers=new Map();
   const error=node(network,'p','');error.setAttribute('role','status');

@@ -1,11 +1,15 @@
-"""E01, E02, P05 and UI01 against the real browser and IndexedDB."""
+"""E01, E02, P05 and UI01 through the browser UI and native IndexedDB."""
 from playwright.sync_api import expect
 
 
 def check_atomicity_and_privacy(browser, url):
     context = browser.new_context(viewport={"width":390, "height":844}, service_workers="block")
     page = context.new_page()
-    page.on("dialog", lambda dialog: dialog.accept())
+    dialogs = []
+    def answer(dialog):
+        dialogs.append(dialog.message)
+        dialog.accept()
+    page.on("dialog", answer)
 
     def register(email, name):
         page.goto(url + "#register")
@@ -14,75 +18,93 @@ def check_atomicity_and_privacy(browser, url):
         page.locator("#nv94-email").fill(email)
         page.locator("#nv94-password").fill("Test-fixture-pass-82")
         page.locator("#nv90-auth-form [type=submit]").click()
-        expect(page.locator("#app [data-action=new-case]").first).to_be_visible()
+        expect(page.locator(".home-deck")).to_be_visible()
 
+    def action(name):
+        return page.locator(f'[data-action="{name}"]:visible').first
+    def save():
+        page.locator('#editor [type="submit"]').click()
+        expect(page.locator("#dialog")).not_to_be_visible()
     register("installer-a@example.test", "Монтажник A")
-    email_before = page.evaluate("account().email")
-    expect(page.locator(".home-deck")).to_be_visible()
-    assert page.locator("[data-home-section]").count() >= 4
     for i in range(4):
-        page.locator(f'[data-home-section="{i}"]').first.click()
-        expect(page.locator(f'[data-home-section="{i}"]').first).to_have_attribute("aria-pressed", "true")
-    # Use the same command entry point as the forms and the real session actor.
-    assert page.evaluate("""async () => {
-      const me = state.actor;
-      return await dispatch('case',{id:'qa-case',title:'Private roof A',city:'Stockach',price:1000})
-        && await dispatch('shard',{id:'qa-shard',caseId:'qa-case',title:'Монтаж',
-          kind:'DC',assignee:me,price:250,skill:'dc-montage'})
-        && await dispatch('submit',{shardId:'qa-shard'});
-    }""")
-    read_state = """async () => {
-      const record=JSON.parse(await projectLoad(KEY));
-      const data=record.data, sh=data.shards.find(s=>s.id==='qa-shard');
-      return {events:record.audit.events.length, status:sh.status,
-        released:NVModel.financialCase(data,'qa-case').meritReleased,
-        skills:NVModel.work.skillGrid(data,'personal',data.actor)};
+        selector=page.locator(f'[data-home-section="{i}"]')
+        selector.click()
+        expect(selector).to_have_attribute("aria-pressed","true")
+    page.goto(url + "#projects")
+    action("new-case").click()
+    page.locator('#editor [name="title"]').fill("Private roof A")
+    page.locator('#editor [name="address"]').fill("Teststraße 1, Stockach")
+    page.locator('#editor [name="price"]').fill("1000")
+    save()
+    page.goto(url + "#dashboard")
+    action("new-shard").click()
+    page.locator('#editor [name="title"]').fill("Solo DC QA")
+    page.locator('#editor [name="price"]').fill("250")
+    page.locator('#editor [name="assignee"]').select_option(label=page.locator('#editor [name="assignee"] option').filter(has_text="Монтажник A").first.text_content())
+    save()
+    # Read committed bytes; do not write fixtures or expose internal app methods.
+    inspect="""async()=> {
+      const db=await new Promise((ok,no)=>{const r=indexedDB.open('nvtsk-workspaces');r.onsuccess=()=>ok(r.result);r.onerror=no;});
+      const result=await new Promise((ok,no)=>{const c=db.transaction('records').objectStore('records').openCursor();
+        c.onerror=no;c.onsuccess=()=>{const row=c.result;if(!row){ok(null);return;}
+          const rec=JSON.parse(row.value),d=rec.data,sh=d?.shards.find(s=>s.title==='Solo DC QA');
+          if(!sh){row.continue();return;}
+          ok({key:row.key,id:sh.id,status:sh.status,events:rec.audit.events.length,
+            released:NVModel.financialCase(d,sh.caseId).meritReleased,
+            skills:NVModel.work.skillGrid(d,'personal',sh.assignee).reduce((n,c)=>n+c.merit,0)});
+        };});db.close();return result;
     }"""
-    before = page.evaluate(read_state)
-    assert before["released"] == 0
-    assert not page.evaluate("""async () => {
+    record=page.evaluate(inspect)
+    shard_url=url+"#shard/"+record["id"]
+    page.goto(shard_url)
+    action("submit").click()
+    expect(action("finance-self-accept")).to_be_visible()
+    before=page.evaluate(inspect)
+    assert before["released"]==0 and before["status"]=="submitted"
+    page.evaluate("""() => {
       const put=IDBObjectStore.prototype.put;
       IDBObjectStore.prototype.put=function(...args) {
         const request=put.apply(this,args);
-        if(this.name==='records') this.transaction.abort();
+        if(this.name==='records'){IDBObjectStore.prototype.put=put;this.transaction.abort();window.writeAborted=true;}
         return request;
       };
-      try { return await dispatch('finance-self-accept',{shardId:'qa-shard'},'accept-qa-shard'); }
-      finally { IDBObjectStore.prototype.put=put; }
     }""")
-    assert page.evaluate(read_state) == before
-    assert page.evaluate("state.shards.find(s=>s.id==='qa-shard').status") == "submitted"
-    second = context.new_page()
-    second.on("dialog", lambda dialog: dialog.accept())
-    second.goto(url + "#dashboard")
-    expect(second.locator(".home-deck")).to_be_visible()
-    # Both tabs capture the same revision before the first transaction is allowed to commit.
-    page.evaluate("""async () => {
-      window.writeGate=new Promise(resolve=>window.releaseWrite=resolve);
-      const old=projectWrite;
-      projectWrite=async (...args)=>{window.firstReady=true;await window.writeGate;return old(...args);};
-      window.accepted=dispatch('finance-self-accept',{shardId:'qa-shard'},'accept-qa-shard');
-    }""")
-    page.wait_for_function("window.firstReady === true")
-    second.evaluate("""() => {window.accepted=dispatch('finance-self-accept',
-                          {shardId:'qa-shard'},'accept-qa-shard');}""")
-    page.evaluate("window.releaseWrite()")
-    assert page.evaluate("window.accepted") and second.evaluate("window.accepted")
+    action("finance-self-accept").click()
+    page.wait_for_function("window.writeAborted === true")
+    assert page.evaluate(inspect)==before
+    expect(action("finance-self-accept")).to_be_visible()
+    second=context.new_page()
+    second.on("dialog",lambda dialog:dialog.accept())
+    second.goto(shard_url)
+    second_accept=second.locator('[data-action="finance-self-accept"]:visible').first
+    expect(second_accept).to_be_visible()
+    # Hold the same origin lock the app uses. Both UI clicks enqueue their commands at the same revision.
+    if page.evaluate("Boolean(navigator.locks)"):
+        page.evaluate("""key=>{navigator.locks.request(key,()=>new Promise(r=>{
+            window.releaseTestLock=r;window.testLockReady=true;}));}""",before["key"])
+        page.wait_for_function("window.testLockReady === true")
+        action("finance-self-accept").click()
+        second_accept.click()
+        page.evaluate("window.releaseTestLock()")
+    else:
+        action("finance-self-accept").evaluate("b=>b.click()")
+        second_accept.evaluate("b=>b.click()")
+    expect(action("finance-self-accept")).not_to_be_visible()
+    expect(second_accept).not_to_be_visible()
     second.close()
     page.reload()
-    expect(page.locator(".home-deck")).to_be_visible()
-    after = page.evaluate(read_state)
-    assert after["events"] == before["events"]+1 and after["released"] == 25000
-    assert sum(row["merit"] for row in after["skills"]) == 25000
-    assert page.evaluate("account().email") == email_before
-    page.goto(url + "#start")
+    expect(page.locator("#app")).to_contain_text("Solo DC QA")
+    after=page.evaluate(inspect)
+    assert after["events"]==before["events"]+1 and after["released"]==after["skills"]==25000,after
+    page.goto(url+"#start")
     page.locator("[data-auth-logout]:visible").first.click()
     expect(page.locator("#nv90-auth-form")).to_be_visible()
-    register("installer-b@example.test", "Монтажник B")
-    assert page.evaluate("state.cases.every(c=>c.id!=='qa-case')")
+    register("installer-b@example.test","Монтажник B")
+    page.goto(shard_url)
+    expect(page.locator("#app")).not_to_contain_text("Solo DC QA")
+    page.goto(url+"#projects")
     page.reload()
-    expect(page.locator(".home-deck")).to_be_visible()
-    assert page.evaluate("account().email") == "installer-b@example.test"
-    assert page.evaluate("state.shards.every(s=>s.id!=='qa-shard')")
+    expect(page.locator('#app [data-action=new-case]').first).to_be_visible()
+    expect(page.locator("#app")).not_to_contain_text("Private roof A")
     context.close()
     print("E01/E02/P05/UI01 passed in the browser: aborted write, competing tabs, private accounts and Home.")

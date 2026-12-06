@@ -66,6 +66,8 @@ with sync_playwright() as pw:
     for width in (320,375,390,430,1440):
         page.set_viewport_size({"width":width,"height":844})
         tab("grid")
+        expect(page.locator("#gridLiveMap")).to_be_visible()
+        page.locator("#gridMapSource").click()
         frame=page.frame_locator("#mapFrame")
         for city in ("map-osnabrueck","map-bodensee"):
             frame.locator(f'[data-map-region="{city}"]').click()
@@ -73,6 +75,8 @@ with sync_playwright() as pw:
             frame.locator("[data-map-site]").first.click()
             expect(frame.locator(".region-details")).to_be_visible()
             frame.locator("[data-close-site]").click()
+        page.locator("#gridMapSource").click()
+        expect(page.locator("#gridLiveMap")).to_be_visible()
         for name in ("workspace","messages","profile","grid"):
             tab(name)
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (width,name)
