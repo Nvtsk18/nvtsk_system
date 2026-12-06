@@ -712,7 +712,7 @@ function renderVectorMap(cells){
   };
   const unknown=cells.filter(c=>!Object.hasOwn(layouts,c.skill)).sort((a,b)=>a.skill.localeCompare(b.skill));
   const groups=cells.map(c=>{
-    let slot=layouts[c.skill];
+    let slot=Object.hasOwn(layouts,c.skill)?layouts[c.skill]:null;
     if(!slot){
       const i=unknown.indexOf(c),col=i%3,row=Math.floor(i/3);
       const dir=i%2===0?1:-1;
