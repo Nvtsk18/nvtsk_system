@@ -210,8 +210,6 @@
 
 .grid-metrics .grid-demo-entry {display:flex;align-items:center;gap:4px}
 .grid-demo-entry svg {width:12px;height:12px}
-.grid-film {display:inline-flex;align-items:center;justify-content:center;gap:8px;grid-column:1/-1;min-height:44px;color:var(--ink);font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--edge);border-radius:var(--fold)}
-.grid-film svg {width:15px;height:15px}
 .shard-workspace-heading .fieldstatus {display:inline-flex;align-items:center;min-height:24px;gap:6px;border:1px solid var(--edge);border-radius:var(--fold);padding:2px 8px;color:var(--ink);font-size:12px}
 .shard-workspace-heading .fieldstatus[data-status="accepted"]::before {content:"";width:6px;height:6px;border-radius:50%;background:#8fbea5}
 
