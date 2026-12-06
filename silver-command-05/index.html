@@ -11,7 +11,7 @@
   <link rel="icon" href="art/nvtsk-approved.webp">
   <link rel="stylesheet" href="workspace-layout.css?v=113">
   <link rel="stylesheet" href="silver-dna.css?v=113">
-  <link rel="stylesheet" href="grid.css?v=121">
+  <link rel="stylesheet" href="grid.css?v=122">
   <script src="adaptive-events.js?v=121" defer></script>
   <script src="merit-engine.js?v=121" defer></script>
   <script src="work-operations.js?v=121" defer></script>
@@ -19,7 +19,7 @@
   <script src="pv-project-card-v62.js?v=74" defer></script>
   <script src="case-estimate.js?v=115" defer></script>
   <script src="training-maps.js?v=121" defer></script>
-  <script src="app.js?v=121" defer></script>
+  <script src="app.js?v=122" defer></script>
 </head>
 <body>
   <a class="skip" href="#app" onclick="event.preventDefault();document.getElementById('app').focus()">К содержимому</a>
@@ -29,6 +29,12 @@
   </header>
   <main id="app" tabindex="-1"><p role="status" class="loading">Загрузка рабочего пространства…</p></main>
   <nav id="nav" aria-label="Основная навигация" hidden>
+    <div class="home-switch" role="group" aria-label="Режимы главной" hidden>
+      <button type="button" data-home-section="0" aria-controls="home-mode-0" aria-pressed="false">Профиль</button>
+      <button type="button" data-home-section="1" aria-controls="home-mode-1" aria-pressed="true">Карта</button>
+      <button type="button" data-home-section="2" aria-controls="home-mode-2" aria-pressed="false">GRID</button>
+      <button type="button" data-home-section="3" aria-controls="home-mode-3" aria-pressed="false">Задачи</button>
+    </div>
     <div class="field-dock">
       <details><summary aria-label="Быстрые действия">☰</summary><div>
         <button data-route="dashboard">Главная</button><button data-route="grid">Grid</button><button data-route="projects">Проекты</button>

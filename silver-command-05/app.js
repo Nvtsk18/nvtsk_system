@@ -67,7 +67,7 @@ document.addEventListener("submit",e=>{if(e.target.id!=="nv95-google-onboarding"
 function gridFilmLink(){return '<a class="grid-film" href="grid-demo.html">'+icon("open")+'Демо Grid со звуком · 1:28</a>'}
 function loginScreen(register=false){const invitation=location.hash==="#start";if(invitation)register=true;companyStarter=null;document.body.classList.remove("nv108-more");stopGoogleResize();document.body.classList.add("nv90-auth");$("#nav").hidden=true;$(".top").hidden=true;$("#app").innerHTML='<div class="nv94-scenery" aria-hidden="true"><i></i><i></i><i></i><i></i></div><section class="nv90-login nv94-login"><div class="nv94-brand"><img class="nv92-auth-logo" src="art/nvtsk-approved.webp" alt="NVTSK SYSTEM" width="160" height="144"><h1>NVTSK SYSTEM</h1><div class="nv94-divider" aria-hidden="true"></div><h2>'+(invitation?"Открыть свою компанию":register?"Создать аккаунт":"Войти в систему")+'</h2></div><div class="nv94-glass">'+(invitation?starterPicker():"")+'<form '+(invitation?"hidden ":"")+'id="nv90-auth-form" data-register="'+register+'"><div class="nv97-auth-fields" id="nv97-credentials"><label for="nv94-email">Email</label><div class="nv94-field">'+authIcon("email")+'<input id="nv94-email" name="email" type="email" autocomplete="email" required></div><label for="nv94-password">Пароль</label><div class="nv94-field nv94-password">'+authIcon("lock")+'<input id="nv94-password" name="password" type="password" minlength="8" autocomplete="'+(register?"new-password":"current-password")+'" required><button type="button" class="nv94-eye" data-auth-password aria-label="Показать пароль" aria-pressed="false">'+authIcon("eye")+'</button></div></div>'+(register?'<div class="nv97-auth-fields" id="nv97-profile"><label for="nv94-name">Никнейм</label><div class="nv94-field"><span class="nv94-name-icon">'+authIcon("user")+'</span><input id="nv94-name" name="nickname" maxlength="100" autocomplete="nickname" placeholder="Имя в рабочем пространстве" required></div></div>':'')+'<button class="nv94-submit" type="submit">'+(register?"Создать аккаунт":"Войти")+'</button><p id="nv90-auth-error" role="alert"></p></form><div id="nv97-alternatives" '+(invitation?"hidden":"")+'><div class="nv95-or"><span>или</span></div><div id="nv95-google-button" aria-label="Вход через Google"><span class="nv100-google-loading">Загрузка Google…</span></div><p id="nv95-google-status" role="status"></p><button id="nv100-google-retry" type="button" class="nv100-google-retry" data-google-retry hidden>Повторить подключение Google</button><button class="nv94-switch" type="button" data-auth-toggle="'+(!register)+'">'+(register?'Уже есть аккаунт? <strong>Войти</strong>':'<strong>Создать аккаунт</strong>')+'</button></div></div>'+gridFilmLink()+'<small class="nv94-local">LOCAL FIRST <span>·</span> Данные хранятся на этом устройстве.<br>Вход по email без подтверждения почты.</small>'+(invitation?'<a href="#register" class="starter-return">Создать профиль без приглашения</a>':register?'<a href="#start" class="starter-return">У меня есть приглашение в компанию</a>':'')+'</section>';if(!invitation)mountGoogle();const portal=document.createElement("a");portal.href="cloud.html";portal.textContent="Рабочий аккаунт бригады";portal.className="nv95-confirmed";document.querySelector(".nv94-glass")?.append(portal);}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-auth-password]");if(!t)return;const p=$("#nv94-password");if(!p)return;const show=p.type==="password";p.type=show?"text":"password";t.setAttribute("aria-label",show?"Скрыть пароль":"Показать пароль");t.setAttribute("aria-pressed",String(show));t.innerHTML=authIcon(show?"eyeOff":"eye")});
-document.addEventListener("click",e=>{const t=e.target.closest("[data-auth-toggle]");if(t){const register=t.dataset.authToggle==="true";if(["#register","#login"].includes(location.hash))location.hash=register?"register":"login";else loginScreen(register)}if(e.target.closest("[data-auth-logout]")){try{forgetAccount();location.reload()}catch(error){alert("Не удалось завершить сеанс: "+error.message)}}});
+document.addEventListener("click",e=>{const t=e.target.closest("[data-auth-toggle]");if(t){const register=t.dataset.authToggle==="true";if(["#register","#login"].includes(location.hash))location.hash=register?"register":"login";else loginScreen(register)}const logout=e.target.closest("[data-auth-logout]");if(logout){try{forgetAccount();window.history.replaceState(null,"",logout.dataset.authLogout==="invite"?"#start":"#login");location.reload()}catch(error){alert("Не удалось завершить сеанс: "+error.message)}}});
 
 document.addEventListener("submit",async e=>{if(e.target.id!=="nv90-auth-form")return;e.preventDefault();const form=e.target,p=Object.fromEntries(new FormData(form)),email=String(p.email||"").trim().toLowerCase(),btn=form.querySelector('button[type="submit"]');btn.disabled=true;try{let a=accounts().find(x=>x.email===email);if(form.dataset.register==="true"){if(a)throw Error("Email уже зарегистрирован");if(!String(p.nickname||"").trim())throw Error("Укажите никнейм");if(String(p.password||"").length<8)throw Error("Пароль должен содержать минимум 8 символов");const salt=crypto.randomUUID(),hash=await passwordHash(p.password,salt);if(location.hash==="#start"&&!companyStarter)throw Error("Выберите файл приглашения.");a=createPersonalAccount({email,nickname:p.nickname,salt,hash,starter:location.hash==="#start"?companyStarter:null})}else{if(!a||a.provider==="google"||!a.hash||await passwordHash(p.password,a.salt)!==a.hash)throw Error("Неверный email или пароль")}enterAccount(a)}catch(err){$("#nv90-auth-error").textContent=err.message;btn.disabled=false}});
 const bootAccountId=account()?.id||"";
@@ -1162,25 +1162,58 @@ function pulseSummary() {
     '<div class="pulse-body"><div class="pulse-ring" aria-hidden="true" style="--accepted:'+accepted+'%;--review:'+(accepted+review)+'%"><div><b>'+total+'</b><small>Shard</small></div></div>'+
     '<dl>'+rows.map(([key,label])=>'<div><dt><i class="'+key+'"></i>'+label+'</dt><dd>'+counts[key]+'</dd></div>').join("")+'</dl></div></section>';
 }
+const HOME_MAP=1;
 function homeDeck(hero,map,taskRows){
-  const walk='<div class="home-switch" role="group" aria-label="Разделы главной">'+
-    ["Профиль","Карта","Grid","Задачи"].map((name,i)=>'<button data-home-section="'+i+'" aria-pressed="'+(i===0)+'">'+name+'</button>').join("")+'</div>';
   const grid=lobbySection("Grid",lobbyLink("grid","Лента"),lobbyLink("messenger","Предложения и переговоры"));
   const timeline=lobbySection("Ход работ",lobbyLink("tasks","Все задачи"),taskRows||'<p class="empty">Открытых задач пока нет.</p>');
-  return '<details class="messenger-drawer"><summary>Сообщения</summary>'+marketPanel()+'</details>'+walk+
-    '<div class="home-deck" aria-label="Главная">'+[hero,map,grid,timeline].map(s=>'<div class="home-slide">'+s+'</div>').join("")+'</div>';
+  return '<details class="messenger-drawer"><summary>Сообщения</summary>'+marketPanel()+'</details>'+
+    '<div class="home-deck" aria-label="Главная">'+[hero,map,grid,timeline].map((s,i)=>'<div id="home-mode-'+i+'" class="home-slide"'+(i===HOME_MAP?'':' hidden')+'>'+s+'</div>').join("")+'</div>';
 }
+function selectHomeMode(index){
+  const deck=document.querySelector(".home-deck"),strip=document.querySelector("#nav .home-switch");
+  if(!deck||strip.hidden||!Number.isInteger(index)||index<0||index>=deck.children.length)return;
+  strip.dataset.mode=String(index);
+  Array.from(deck.children).forEach((slide,i)=>{slide.hidden=i!==index;});
+  strip.querySelectorAll("[data-home-section]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.homeSection)===index)));
+}
+function syncHomeModes(){
+  const strip=document.querySelector("#nav .home-switch");
+  const home=!!document.querySelector(".home-deck"),scope=home?JSON.stringify([account().id,activeWorkspace().id,lab?state.actor:null]):"";
+  strip.hidden=!home;
+  document.body.classList.toggle("has-home-modes",home);
+  if(!home)return;
+  if(strip.dataset.scope!==scope){strip.dataset.scope=scope;strip.dataset.mode=String(HOME_MAP);}
+  selectHomeMode(Number(strip.dataset.mode));
+}
+let homeSwipe=null,stripClickSuppressedUntil=0;
+document.addEventListener("pointerdown",event=>{
+  if(!event.target.closest("#nav .home-switch")||!event.isPrimary)return;
+  stripClickSuppressedUntil=0;
+  if(event.pointerType==="mouse")return;
+  homeSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+document.addEventListener("pointerup",event=>{
+  if(homeSwipe?.id!==event.pointerId)return;
+  const dx=event.clientX-homeSwipe.x,dy=event.clientY-homeSwipe.y;
+  homeSwipe=null;
+  if(Math.abs(dx)<32||Math.abs(dx)<Math.abs(dy)*1.5)return;
+  const strip=document.querySelector("#nav .home-switch"),i=Number(strip.dataset.mode)+(dx<0?1:-1);
+  stripClickSuppressedUntil=performance.now()+500;
+  selectHomeMode(i);
+});
+document.addEventListener("pointercancel",event=>{if(homeSwipe?.id===event.pointerId)homeSwipe=null;});
 document.addEventListener("click",event=>{
   if(event.target.closest(".field-dock button"))for(const item of document.querySelectorAll(".field-dock details[open]"))item.open=false;
   const b=event.target.closest("[data-home-section]");if(!b)return;
-  const deck=document.querySelector(".home-deck"),index=Number(b.dataset.homeSection);
-  deck.scrollTo({left:deck.clientWidth*index,behavior:"instant"});
+  if(event.detail>0&&performance.now()<stripClickSuppressedUntil){event.preventDefault();return;}
+  selectHomeMode(Number(b.dataset.homeSection));
 });
-document.addEventListener("scroll",event=>{
-  const deck=event.target;if(!deck.classList?.contains("home-deck")||!deck.clientWidth)return;
-  const current=Math.round(deck.scrollLeft/deck.clientWidth);
-  for(const b of document.querySelectorAll("[data-home-section]"))b.setAttribute("aria-pressed",String(Number(b.dataset.homeSection)===current));
-},true);
+document.addEventListener("keydown",event=>{
+  const b=event.target.closest("[data-home-section]");if(!b||!["ArrowLeft","ArrowRight"].includes(event.key))return;
+  const target=b.parentElement.querySelector('[data-home-section="'+(Number(b.dataset.homeSection)+(event.key==="ArrowLeft"?-1:1))+'"]');
+  if(!target)return;
+  event.preventDefault();selectHomeMode(Number(target.dataset.homeSection));target.focus();
+});
 function personalLobby() {
   const c=actor(), st=communityStats(c), groups=state.teams.filter(t=>t.memberIds.includes(c.id));
   const ownShards=state.shards.filter(s=>NVModel.sharesFor(s).some(x=>x.memberId===c.id)||s.assignee===c.id||groups.some(t=>t.id===s.teamId));
@@ -1202,7 +1235,10 @@ function personalLobby() {
   const taskRows=openTasks.slice(0,4).map(task=>{const sh=state.shards.find(s=>s.id===task.shardId);return lobbyRow("shard/"+sh.id,task.title,sh.title,task.status==="doing"?"В работе":"Ожидает")}).join("");
   const personal='<dl class="profile-facts">'+[["Специализация",c.headline],["Команда",groups.map(g=>g.name).join(", ")],["Навыки",(c.skills||[]).join(" · ")],["Регион",c.location]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v||"Не указано")+'</dd></div>').join("")+'</dl>'+
     (c.bio?'<p>'+esc(c.bio)+'</p>':'')+'<div class="command-badges">'+alphaLabel(c)+'</div>'+lobbyLink("member/"+c.id,"Полный профиль ↗");
-  return '<div class="command">'+homeDeck(hero,caseMiniMap(),taskRows)+actions+'<div class="command-board">'+pulseSummary()+
+  const currentTask=!lab&&openTasks.find(task=>task.status==="doing"&&task.assignee===c.id);
+  const workOnMap='<section class="home-map-heading" aria-labelledby="home-map-title"><h1 id="home-map-title">Моя работа на карте</h1>'+
+    (currentTask?'<p>Текущая задача: '+lobbyLink("shard/"+currentTask.shardId,currentTask.title)+'</p>':"")+'</section>'+caseMiniMap();
+  return '<div class="command">'+homeDeck(hero,workOnMap,taskRows)+actions+'<div class="command-board">'+pulseSummary()+
     '<div class="command-projects">'+lobbySection("Активные проекты <span>"+active.length+"</span>",lobbyLink("projects","Все проекты ↗"),projectRows||'<p class="empty">У вас пока нет активных объектов.</p>')+'</div>'+
     '<div class="command-tasks">'+lobbySection("Мои задачи <span>"+openTasks.length+"</span>",lobbyLink("tasks","Все задачи ↗"),taskRows||'<p class="empty">Открытых личных задач сейчас нет.</p>')+'</div></div>'+
     '<div class="command-details">'+lobbySection("Активность в Grid",lobbyLink("grid","Открыть Grid ↗"),communityWorkFeed(acceptedWorkEvents(c.id).slice(0,3))||'<p class="empty">Здесь появятся принятые работы.</p>')+
@@ -1518,7 +1554,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-netw
  }const d=networkData(),p=d.posts.find(x=>x.id===id);if(action==="like"&&p){p.likes=p.likes||[];p.likes=p.likes.includes(state.actor)?p.likes.filter(x=>x!==state.actor):[...p.likes,state.actor];await networkSave(d)}else if(action==="delete"&&p&&p.author===state.actor){if(d.deals.some(x=>x.postId===id))throw Error("Публикация связана со сделкой");if(!confirm("Удалить публикацию?"))return;d.posts=d.posts.filter(x=>x.id!==id);await networkSave(d);/* Media bytes retained for local undo/history. */}else if(action==="draft"&&p&&["offer","available"].includes(p.kind)){if(!d.deals.some(x=>x.postId===id)){d.deals.push({id:crypto.randomUUID(),postId:id,title:p.title,region:p.region,budget:p.budget,terms:p.text,caseId:null});await networkSave(d)}openGrid("deals",{deal:d.deals.find(x=>x.postId===id).id});return}else if(action==="case"){const deal=d.deals.find(x=>x.id===id);if(!deal)return;if(deal.caseId){location.hash="case/"+deal.caseId;return}if(!confirm("Создать Case из сделки? Данные будут связаны в одном реестре."))return;b.disabled=true;try{if(await change(()=>apply(state,"network-case",{dealId:id})))location.hash="case/network-"+id}finally{b.disabled=false}return}else return;render()}catch(err){alert(err.message)}});
 document.addEventListener("submit",async e=>{const form=e.target;if(form.id!=="nt99-post-form"&&!form.matches(".nt99-comment,.nt99-dealform"))return;e.preventDefault();if(!account())return;const btn=form.querySelector('button[type="submit"]');btn.disabled=true;let mediaId=null;try{const p=Object.fromEntries(new FormData(form)),d=networkData();if(form.id==="nt99-post-form"){const kind=p.kind,text=String(p.text||"").trim(),file=form.elements.media.files[0],market=["offer","available"].includes(kind),budget=Number(p.budget);if(!Object.hasOwn(networkKinds,kind)||!text||text.length>1200)throw Error("Заполните описание");if(market&&(!p.title.trim()||!p.region.trim()||!p.budget||!Number.isFinite(budget)||budget<0||budget>1e12))throw Error("Укажите название, регион и бюджет");const id=crypto.randomUUID();let mediaKind=null;if(file){if(file.size>30000000||!["image/jpeg","image/png","image/webp","video/mp4","video/webm","video/quicktime"].includes(file.type))throw Error("Допустимы фото и видео до 30 МБ");mediaKind=file.type.startsWith("video/")?"video":"image";if(kind==="video"&&mediaKind!=="video")throw Error("Выберите видео");await networkMedia("put",id,file);mediaId=id}else if(kind==="video")throw Error("Выберите видео");const current=networkData();current.posts.push({id,kind,text,author:state.actor,created:new Date().toISOString(),caseId:state.cases.some(c=>c.id===p.caseId)?p.caseId:null,likes:[],comments:[],mediaKind,...(market?{title:p.title.trim(),region:p.region.trim(),budget}:{})});await networkSave(current);mediaId=null;openGrid(kind==="video"?"video":market?"market":"all");return}else if(form.matches(".nt99-comment")){const post=d.posts.find(x=>x.id===form.dataset.id),text=String(p.text||"").trim();if(!post||!text||text.length>500)throw Error("Введите комментарий");post.comments=post.comments||[];post.comments.push({id:crypto.randomUUID(),author:state.actor,text});await networkSave(d)}else{const deal=d.deals.find(x=>x.id===form.dataset.id),terms=String(p.terms||"").trim(),budget=Number(p.budget);if(!deal||deal.caseId||!terms||terms.length>4000||!Number.isFinite(budget)||budget<0||budget>1e12)throw Error("Проверьте условия и бюджет");deal.terms=terms;deal.budget=budget;await networkSave(d);const status=$("#grid-save-status");if(status)status.textContent="Условия сохранены на устройстве."}}catch(err){if(mediaId)await networkMedia("delete",mediaId).catch(()=>{});const el=$("#nt99-error");if(form.id==="nt99-post-form"&&el)el.textContent=err.message;else alert(err.message);btn.disabled=false}});
 
-const pages={skills:skillPanel,messenger:marketPanel,"map-projects":()=>workspaceMap()+lobbyLink("dashboard","← В центр"),start:()=>heading("Открыть свою компанию")+'<section class="panel"><p>Сейчас открыто пространство «'+esc(activeWorkspace().name)+'». Для приглашения создаётся отдельный локальный аккаунт.</p><button data-auth-logout>Выйти и открыть приглашение</button><button data-route="dashboard">К рабочему пространству</button></section>',"alpha-lab":alphaLabPage,company:companyProfile,finance:personalFinance,merit:meritWorkspace,analytics:analyticsWorkspace,dashboard:personalLobby,projects,garage,tasks,settings,pulse,lager:()=>garage("material"),fuhrpark:()=>garage("fuhrpark")};
+const pages={skills:skillPanel,messenger:marketPanel,"map-projects":()=>workspaceMap()+lobbyLink("dashboard","← В центр"),start:()=>heading("Открыть свою компанию")+'<section class="panel"><p>Сейчас открыто пространство «'+esc(activeWorkspace().name)+'». Для приглашения создаётся отдельный локальный аккаунт.</p><button data-auth-logout="invite">Выйти и открыть приглашение</button><button data-route="dashboard">К рабочему пространству</button></section>',"alpha-lab":alphaLabPage,company:companyProfile,finance:personalFinance,merit:meritWorkspace,analytics:analyticsWorkspace,dashboard:personalLobby,projects,garage,tasks,settings,pulse,lager:()=>garage("material"),fuhrpark:()=>garage("fuhrpark")};
 function alphaLabPage(){
  if(!lab)return heading("Nvtsk System")+lobbySection("ALPHA LAB · Изолированная среда","",'<p>Тестовые участники, проекты и финансы хранятся отдельно от рабочего аккаунта.</p>'+button("Запустить лабораторию","sandbox"));
  const report=state.labReport||{operations:0,checks:[],groups:[]},fs=state.cases.map(c=>NVModel.financialCase(state,c.id));
@@ -1549,6 +1585,7 @@ function render(){
  document.body.dataset.section=r.split("/")[0];
  const workbar='<header class="nv108-workbar"><div class="workspace-ident"><span class="company-mark" aria-hidden="true">'+icon("layers")+'</span><div><b>'+esc(company)+'</b><small>Nvtsk_System</small></div></div><span class="section-location">'+esc(sectionTitle)+'</span></header>';
  $("#app").innerHTML=(lab?'<div class="labnotice nv112-labbar"><strong>ALPHA LAB · тестовые данные</strong><button data-route="alpha-lab">Участники</button><button data-action="sandbox">Выйти</button></div>':"")+(damaged?'<p role="alert">Ошибка чтения. Для восстановления откройте настройки и импортируйте копию.</p>':'')+workbar+(grid?gridPage(grid):region?trainingMap(region,siteId)+lobbyLink("dashboard","← В центр"):r.startsWith("case/")?detail(...r.slice(5).split("/")):r.startsWith("shard/")?shardDetail(r.slice(6)):r.startsWith("lager/")?garage("material",r.slice(6)):r.startsWith("member/")?memberProfile(r.slice(7)):r.startsWith("rental/")?rentalRecord(r.slice(7)):r.startsWith("rental-partner/")?rentalPartnerProfile(r.slice(15)):r.startsWith("partner/")?counterpartyProfile(r.slice(8)):r.startsWith("finance/")?personalFinance(r.slice(8)):Object.hasOwn(pages,r)?pages[r]():personalLobby());
+ syncHomeModes();
  document.querySelectorAll("#nav button[data-route]").forEach(b=>{
    const base=region||r==="map-projects"?"projects":grid?"grid":r.split("/")[0];
    const parent={case:"projects",shard:"projects",partner:"projects",garage:"lager",fuhrpark:"lager",member:"grid",rental:"grid","rental-partner":"grid"};
