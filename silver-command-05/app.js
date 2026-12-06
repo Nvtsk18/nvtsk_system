@@ -699,6 +699,40 @@ function workPanel(sh) {
   }
   return lobbySection("Работа по Shard","",html);
 }
+// SILVER DNA: visual projection only; it never writes or allocates Merit.
+function renderVectorMap(cells){
+  if(!cells.length)return '<div class="vector-empty"><svg viewBox="0 0 320 144" aria-hidden="true"><path d="M32 112L288 32M32 32L288 112" class="vector-guide"/><circle cx="160" cy="72" r="4" class="vector-anchor"/></svg><p>Создайте первый навык — его вектор начнёт расти после начисления Merit.</p></div>';
+  // Dedicated positions keep known skill directions independent and stable.
+  const layouts={
+    "dc-montage":[47,92,0.93,-0.36,"DC Montage"],
+    "dc-cable":[177,108,0.87,0.47,"DC Kabel"],
+    "ac":[167,50,0.89,-0.46,"AC"],
+    "elektro":[81,144,-0.77,-0.64,"Elektro"],
+    "plan":[260,145,-0.72,-0.7,"Planung"]
+  };
+  const unknown=cells.filter(c=>!Object.hasOwn(layouts,c.skill)).sort((a,b)=>a.skill.localeCompare(b.skill));
+  const groups=cells.map(c=>{
+    let slot=layouts[c.skill];
+    if(!slot){
+      const i=unknown.indexOf(c),col=i%3,row=Math.floor(i/3);
+      const dir=i%2===0?1:-1;
+      slot=[62+col*100,205+row*68,dir*0.9,-0.435,c.name];
+    }
+    const [x,y,dx,dy,label]=slot;
+    const merit=Math.max(0,Number(c.merit)||0);
+    // Fixed logarithmic scale for readability; no normalization against other skills.
+    const length=merit>0?12+48*Math.log1p(merit/100)/Math.log1p(10000+merit/100):0;
+    const ex=x+dx*length,ey=y+dy*length;
+    const tip=merit>0?'<path class="vector-arrow" d="M'+(ex-dx*7-dy*3)+' '+(ey-dy*7+dx*3)+'L'+ex+' '+ey+'L'+(ex-dx*7+dy*3)+' '+(ey-dy*7-dx*3)+'"/>':'';
+    const short=String(label).length>18?String(label).slice(0,16)+'…':String(label);
+    return '<g class="vector-node '+(c.verified?'verified':'declared')+'"><title>'+esc(c.name)+' · '+meritFmt(merit)+' · '+c.hours+' ч</title>'+
+      '<circle class="vector-anchor-halo" cx="'+x+'" cy="'+y+'" r="7"/><circle class="vector-anchor" cx="'+x+'" cy="'+y+'" r="3"/>'+
+      (merit>0?'<line x1="'+x+'" y1="'+y+'" x2="'+ex+'" y2="'+ey+'"/>'+tip:'')+
+      '<text x="'+x+'" y="'+(y-12)+'" text-anchor="middle">'+esc(short)+'</text></g>';
+  }).join("");
+  const height=unknown.length?Math.max(172,228+Math.floor((unknown.length-1)/3)*68):172;
+  return '<figure class="vector-frame"><figcaption><span>VECTOR MAP</span><small>Длина · Merit</small></figcaption><svg class="skill-vectors" viewBox="0 0 320 '+height+'" role="img" aria-label="Карта профессиональных векторов">'+groups+'</svg><div class="vector-key"><span><i></i> Подтверждённый навык</span><span class="declared"><i></i> Заявленный навык</span></div></figure>';
+}
 let skillPerspective="personal";
 function skillPanel(){
   const mine=state.teams.filter(t=>t.memberIds.includes(state.actor));
@@ -708,14 +742,7 @@ function skillPanel(){
   const cells=NVModel.work.skillGrid(state,scope,scope==="team"?teamId:state.actor);
   const total=cells.reduce((n,c)=>n+c.merit,0),hours=cells.reduce((n,c)=>n+c.hours,0);
   const perspectives=scopes.map(([k,label])=>'<button type="button" data-work-scope="'+esc(k)+'" aria-pressed="'+(k===skillPerspective)+'">'+esc(label)+'</button>').join("");
-  const vectors=cells.map((c,i)=>{
-    // Keep an anchor in its original direction when additional skills appear.
-    let hash=0;for(const letter of c.skill)hash=(Math.imul(31,hash)+letter.codePointAt(0))>>>0;
-    const angle=(hash%360)*Math.PI/180, strength=c.merit?Math.log1p(c.merit/100):0;
-    const length=8+64*strength/(strength+5),x=110+length*Math.cos(angle),y=84+length*Math.sin(angle);
-    return '<g><title>'+esc(c.name)+' · '+meritFmt(c.merit)+'</title><line x1="110" y1="84" x2="'+x+'" y2="'+y+'"/><circle cx="'+x+'" cy="'+y+'" r="3"/></g>';
-  }).join("");
-  const chart=cells.length?'<svg class="skill-vectors" viewBox="0 0 220 168" role="img" aria-label="Vector Map навыков"><circle cx="110" cy="84" r="3"/>'+vectors+'</svg>':'<p class="hint">Добавьте навык в профиле. После приёмки работы на карте появится начисленный Merit.</p>';
+  const chart=renderVectorMap(cells);
   const me=actor();
   const rows=cells.map(c=>'<div class="skill-row"><strong>'+esc(c.name)+'</strong><span>'+c.hours+' ч · '+meritFmt(c.merit)+'</span><small>'+(c.verified?"Подтверждён работой":"Заявлен")+'</small></div>').join("");
   const availability={free:"Свободен",busy:"Занят",partial:"Частично свободен",agreement:"По договорённости"};
@@ -1202,7 +1229,7 @@ function personalLobby() {
   const taskRows=openTasks.slice(0,4).map(task=>{const sh=state.shards.find(s=>s.id===task.shardId);return lobbyRow("shard/"+sh.id,task.title,sh.title,task.status==="doing"?"В работе":"Ожидает")}).join("");
   const personal='<dl class="profile-facts">'+[["Специализация",c.headline],["Команда",groups.map(g=>g.name).join(", ")],["Навыки",(c.skills||[]).join(" · ")],["Регион",c.location]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v||"Не указано")+'</dd></div>').join("")+'</dl>'+
     (c.bio?'<p>'+esc(c.bio)+'</p>':'')+'<div class="command-badges">'+alphaLabel(c)+'</div>'+lobbyLink("member/"+c.id,"Полный профиль ↗");
-  return '<div class="command">'+homeDeck(hero,caseMiniMap(),taskRows)+actions+'<div class="command-board">'+pulseSummary()+
+  return '<div class="command">'+homeDeck(hero+'<div class="home-profile-core">'+finLine("Регион",c.location||"Не указан")+skillPanel()+'</div>',caseMiniMap(),taskRows)+actions+'<div class="command-board">'+pulseSummary()+
     '<div class="command-projects">'+lobbySection("Активные проекты <span>"+active.length+"</span>",lobbyLink("projects","Все проекты ↗"),projectRows||'<p class="empty">У вас пока нет активных объектов.</p>')+'</div>'+
     '<div class="command-tasks">'+lobbySection("Мои задачи <span>"+openTasks.length+"</span>",lobbyLink("tasks","Все задачи ↗"),taskRows||'<p class="empty">Открытых личных задач сейчас нет.</p>')+'</div></div>'+
     '<div class="command-details">'+lobbySection("Активность в Grid",lobbyLink("grid","Открыть Grid ↗"),communityWorkFeed(acceptedWorkEvents(c.id).slice(0,3))||'<p class="empty">Здесь появятся принятые работы.</p>')+
