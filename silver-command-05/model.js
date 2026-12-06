@@ -1,5 +1,7 @@
 "use strict";
 globalThis.NVModel = (() => {
+  const meritEngine = typeof module === "object" ? require("./merit-engine.js") : globalThis.NVTSKMerit;
+  const work = typeof module === "object" ? require("./work-operations.js") : globalThis.NVWork;
   const roles = ["Руководитель", "Монтажник", "Кладовщик"];
   // Business-card sourced company contact; system Captain is an app role, not a legal job title.
   // Legal/contact details sourced from sunpaur.com/impressum; service split supplied by operator.
@@ -91,7 +93,7 @@ globalThis.NVModel = (() => {
   function apportion(total,weights){const sum=weights.reduce((n,x)=>n+BigInt(x),0n);if(!sum)return weights.map(()=>0);const parts=weights.map((w,i)=>{const p=BigInt(total)*BigInt(w);return {i,n:Number(p/sum),rem:p%sum}});let rest=total-parts.reduce((n,p)=>n+p.n,0);for(const p of parts.slice().sort((a,b)=>a.rem===b.rem?a.i-b.i:a.rem>b.rem?-1:1)){if(rest--<=0)break;p.n++}return parts.map(p=>p.n)}
   function meritShard(s){const total=cents(s.price),[work,organize,caseReward,platform]=apportion(total,[80,10,5,5]),shares=sharesFor(s),organizerId=organizerOf(s);const workParts=apportion(work,shares.map(x=>x.cents));return {total,work,organize,caseReward,platform,organizerId,workRows:shares.map((x,i)=>({memberId:x.memberId,merit:workParts[i]})),unassignedWork:shares.length?0:work,unassignedOrganize:organizerId?0:organize}}
   function freeFinancialCase(d,c){
-    const f=c.fin||{},ownerId=ownerOf(d,c),budget=cents(c.price),shards=d.shards.filter(s=>s.caseId===c.id),allocated=shards.reduce((n,s)=>n+cents(s.price),0),remaining=budget-allocated,active=f.active===true,settled=f.settled===true,received=(f.receipts||[]).reduce((n,x)=>n+x.cents,0),fullyPaid=active&&received===budget,allAccepted=shards.length>0&&shards.every(s=>s.status==="accepted"),rows=[],byMember=new Map(),meritShards=shards.map(s=>({id:s.id,...meritShard(s)}));
+    const f=c.fin||{},ownerId=ownerOf(d,c),budget=cents(c.price),shards=d.shards.filter(s=>s.caseId===c.id && s.phase!=="cancelled"),allocated=shards.reduce((n,s)=>n+cents(s.price),0),remaining=budget-allocated,active=f.active===true,settled=f.settled===true,received=(f.receipts||[]).reduce((n,x)=>n+x.cents,0),fullyPaid=active&&received===budget,allAccepted=shards.length>0&&shards.every(s=>s.status==="accepted"),rows=[],byMember=new Map(),meritShards=c.meritPolicy===meritEngine.policy?[]:shards.map(s=>({id:s.id,...meritShard(s)}));
     const ready=budget>0&&shards.length>0&&remaining===0&&shards.every(s=>cents(s.price)>0&&s.assignee&&sharesFor(s).some(x=>x.memberId===organizerOf(s)&&x.cents>0));
     const person=id=>{if(!byMember.has(id))byMember.set(id,memberLine(id));return byMember.get(id)};
     for(const s of shards){const status=settled?"available":s.status==="accepted"?"confirmed":s.status==="submitted"?"review":"expected";const shares=sharesFor(s);for(const x of shares){const p=person(x.memberId);rows.push({memberId:x.memberId,shardId:s.id,gross:x.cents,commission:0,net:x.cents,className:x.className,status});p.gross+=x.cents;p.net+=x.cents;p[status]+=x.cents}if(!shares.length)rows.push({memberId:null,shardId:s.id,gross:cents(s.price),commission:0,net:cents(s.price),className:"PRO",status:"unassigned"})}
@@ -99,7 +101,8 @@ globalThis.NVModel = (() => {
     for(const ms of meritShards){for(const x of ms.workRows)person(x.memberId).meritWork+=x.merit;if(ms.organizerId)person(ms.organizerId).meritOrganize+=ms.organize;person(ownerId).meritCase+=ms.caseReward;meritPlatform+=ms.platform;unassignedMerit+=ms.unassignedWork+ms.unassignedOrganize}
     const paid=new Set((f.payouts||[]).map(x=>x.memberId));
     for(const p of byMember.values()){const total=p.meritWork+p.meritOrganize+p.meritCase;p.merit=settled?total:0;p.meritLocked=settled?0:total;if(settled&&paid.has(p.memberId)){p.paid=p.available;p.available=0}}
-    return {id:c.id,policy:"free-v105",ownerId,budget,allocated,remaining,caseFee:0,shardFees:0,due:budget,received,fullyPaid,active,settled,allAccepted,ready,rows,people:[...byMember.values()],feeCovered:true,reserve:0,development:0,operations:0,meritMinted:allocated,meritAllocated:allocated,meritReleased:settled?allocated:0,meritLocked:settled?0:allocated,meritPlatform:settled?meritPlatform:0,meritPlatformLocked:settled?0:meritPlatform,unassignedMerit,meritShards,receipts:f.receipts||[],payouts:f.payouts||[]};
+    const cash = {id:c.id,policy:"free-v105",ownerId,budget,allocated,remaining,caseFee:0,shardFees:0,due:budget,received,fullyPaid,active,settled,allAccepted,ready,rows,people:[...byMember.values()],feeCovered:true,reserve:0,development:0,operations:0,meritMinted:allocated,meritAllocated:allocated,meritReleased:settled?allocated:0,meritLocked:settled?0:allocated,meritPlatform:settled?meritPlatform:0,meritPlatformLocked:settled?0:meritPlatform,unassignedMerit,meritShards,receipts:f.receipts||[],payouts:f.payouts||[]};
+    return c.meritPolicy===meritEngine.policy ? meritEngine.casePool(d,c,cash,sharesFor,apportion) : cash;
   }
 
   function financialCase(d,id){
@@ -123,6 +126,7 @@ globalThis.NVModel = (() => {
     const entries=[],add=(id,direction,amount,status,source,meta)=>{if(amount>0)entries.push({id,direction,amount,status,source,...meta})};
     for(const c of d.cases){
       const f=financialCase(d,c.id),date=c.fin?.settledDate||null;
+      if(f.meritPolicy===meritEngine.policy){entries.push(...f.entries.filter(row=>row.memberId===memberId));continue;}
       if(f.policy!=="free-v105"){
         const p=f.people.find(x=>x.memberId===memberId);
         if(p?.merit)add(JSON.stringify(["legacy",c.id,memberId]),"LEGACY",p.merit,"historical","WORK",{caseId:c.id,title:c.title,date:null,detail:"Историческое начисление v104; правила отличались"});
@@ -153,7 +157,7 @@ globalThis.NVModel = (() => {
   function validateFinance(d){
     const member=id=>d.crew.some(x=>x.id===id),unique=items=>new Set(items).size===items.length;
     for(const s of d.shards){const c=d.cases.find(x=>x.id===s.caseId);if(s.organizerId!==undefined)requireValue(member(s.organizerId),"Организатор Shard не найден");if(s.createdBy!==undefined)requireValue(member(s.createdBy),"Автор Shard не найден");if(freeEconomy(c)&&s.organizerId)requireValue(sharesFor(s).some(x=>x.memberId===s.organizerId&&x.cents>0),"Организатор должен участвовать в Shard");if(s.shares!==undefined){requireValue(Array.isArray(s.shares)&&s.shares.length<=40&&s.shares.every(x=>x&&member(x.memberId)&&validMoney(x.cents)&&x.cents>0&&classes.includes(x.className))&&unique(s.shares.map(x=>x.memberId))&&s.shares.reduce((n,x)=>n+x.cents,0)===cents(s.price),"Доли Shard должны в сумме равняться бюджету");requireValue(s.assignee&&s.shares.some(x=>x.memberId===s.assignee),"Ответственный должен входить в распределение Shard")}}
-    for(const c of d.cases){const f=financialCase(d,c.id);requireValue(validMoney(f.budget)&&f.allocated<=f.budget,"Распределение превышает бюджет Case");if(c.ownerId!==undefined)requireValue(member(c.ownerId),"Владелец Case не найден");requireValue(c.economy===undefined||c.economy==="free-v105","Неизвестная экономика Case");if(c.fin===undefined)continue;
+    for(const c of d.cases){const f=financialCase(d,c.id);requireValue(validMoney(f.budget)&&f.allocated<=f.budget,"Распределение превышает бюджет Case");requireValue(c.meritPolicy===undefined||c.meritPolicy===meritEngine.policy,"Неизвестная политика Merit");if(c.ownerId!==undefined)requireValue(member(c.ownerId),"Владелец Case не найден");requireValue(c.economy===undefined||c.economy==="free-v105","Неизвестная экономика Case");if(c.fin===undefined)continue;
       const x=c.fin;requireValue(x&&typeof x==="object"&&x.active===true&&member(x.ownerId)&&typeof x.settled==="boolean"&&(x.settledDate===undefined||(x.settled&&cashDate(x.settledDate)))&&Array.isArray(x.receipts)&&Array.isArray(x.payouts),"Ошибка финансовой карточки");
       requireValue(f.feeCovered,"Недостаточно остатка BUILDER для комиссии Shard");if(f.policy==="free-v105"){requireValue(f.ready,"Нужен минимум один Shard, 100% бюджета и участвующие организаторы");requireValue(c.ownerId===undefined||c.ownerId===x.ownerId,"Владелец финансового плана не совпадает с создателем Case")}requireValue(x.receipts.length<=2000&&x.receipts.every(e=>e&&ident(e.id)&&validMoney(e.cents)&&e.cents>0&&cashDate(e.date)&&label(e.ref))&&unique(x.receipts.map(e=>e.id))&&unique(x.receipts.map(e=>e.ref.trim().toLowerCase()))&&f.received<=f.due,"Ошибка подтверждённых поступлений");
       requireValue(x.payouts.length<=d.crew.length&&x.payouts.every(e=>e&&member(e.memberId)&&validMoney(e.cents)&&e.cents>0&&cashDate(e.date)&&label(e.ref)&&f.people.some(p=>p.memberId===e.memberId&&p.net===e.cents))&&unique(x.payouts.map(e=>e.memberId))&&unique(x.payouts.map(e=>e.ref.trim().toLowerCase())),"Ошибка выплат");
@@ -169,6 +173,7 @@ globalThis.NVModel = (() => {
   const rentalKinds=["Автомобили","Прицепы","Подъёмники","Леса","Инструменты","Другое"];
   const rentalDays=(start,end)=>Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
   function rentalQuote(r){
+    if(r.policy==="asset-only"){const days=rentalDays(r.start,r.end),gross=r.dailyCents*days;return {days,gross,ownerCash:gross,fee:0,cost:r.costCents||0,net:0,fund:0,platformIncome:0,merit:0,providerMerit:0,renterMerit:0,brokerMerit:0,platformMerit:0};}
     const gross=r.dailyCents*rentalDays(r.start,r.end),fee= Math.floor((gross+5)/10),cost=r.costCents||0,net=Math.max(0,fee-cost),[fund,platformIncome]=apportion(net,[80,20]),[providerMerit,renterMerit,brokerMerit,platformMerit]=apportion(net,r.brokerId?[80,80,30,10]:[95,95,0,10]);
     return {gross,fee,cost,net,ownerCash:gross-fee,fund,platformIncome,merit:net,providerMerit,renterMerit,brokerMerit,platformMerit,days:rentalDays(r.start,r.end)};
   }
@@ -186,9 +191,9 @@ globalThis.NVModel = (() => {
     requireValue(new Set(ps.filter(p=>p.memberId).map(p=>p.memberId)).size===ps.filter(p=>p.memberId).length,"У участника уже есть профиль проката");
     requireValue(ls.every(l=>ps.some(p=>p.id===l.partnerId)&&label(l.title)&&rentalKinds.includes(l.kind)&&validMoney(l.dailyCents)&&l.dailyCents>0&&l.dailyCents<=1000000000&&optional(l.notes,1500)),"Ошибка предложения аренды");
     const occupied=[],refs=new Set();
-    for(const r of rs){const l=ls.find(x=>x.id===r.listingId);requireValue(l&&l.partnerId===r.partnerId&&member(r.renterId)&&rentalProvider(d,r.partnerId)!==r.renterId&&(r.brokerId===null||member(r.brokerId)&&r.brokerId!==r.renterId&&r.brokerId!==rentalProvider(d,r.partnerId))&&(r.caseId===null||d.cases.some(c=>c.id===r.caseId))&&cashDate(r.start)&&cashDate(r.end)&&rentalDays(r.start,r.end)>=1&&rentalDays(r.start,r.end)<=365&&validMoney(r.dailyCents)&&r.dailyCents>0&&r.dailyCents===l.dailyCents&&["requested","confirmed","returned","settled","cancelled"].includes(r.status),"Ошибка сделки Rental");
-      if(["confirmed","returned","settled"].includes(r.status)){requireValue(!occupied.some(x=>x.listingId===r.listingId&&x.start<=r.end&&r.start<=x.end),"Пересечение подтверждённых аренд");occupied.push(r)}
-      if(r.status==="settled"){const q=rentalQuote(r);requireValue(cashDate(r.paidDate)&&r.paidDate>=r.end&&label(r.ref)&&validMoney(r.costCents)&&r.costCents<=q.fee&&!refs.has(r.ref.trim().toLowerCase()),"Ошибка расчёта Rental");refs.add(r.ref.trim().toLowerCase())}else requireValue(r.ref===undefined&&r.costCents===undefined&&r.paidDate===undefined,"Незакрытая аренда не может начислять Merit");
+    for(const r of rs){const l=ls.find(x=>x.id===r.listingId);requireValue(l&&l.partnerId===r.partnerId&&member(r.renterId)&&rentalProvider(d,r.partnerId)!==r.renterId&&(r.brokerId===null||member(r.brokerId)&&r.brokerId!==r.renterId&&r.brokerId!==rentalProvider(d,r.partnerId))&&(r.caseId===null||d.cases.some(c=>c.id===r.caseId))&&cashDate(r.start)&&cashDate(r.end)&&rentalDays(r.start,r.end)>=1&&rentalDays(r.start,r.end)<=365&&validMoney(r.dailyCents)&&r.dailyCents>0&&(r.policy==="asset-only"||r.dailyCents===l.dailyCents)&&["requested","confirmed","returned","settled","cancelled"].includes(r.status),"Ошибка сделки Rental");
+      if(["confirmed","returned","settled"].includes(r.status)){requireValue(!occupied.some(x=>(x.assetId||ls.find(l=>l.id===x.listingId)?.assetId||x.listingId)===(r.assetId||l.assetId||r.listingId)&&x.start<=r.end&&r.start<=x.end),"Пересечение подтверждённых аренд");occupied.push(r)}
+      if(r.status==="settled"){const q=rentalQuote(r);requireValue(cashDate(r.paidDate)&&r.paidDate>=r.end&&label(r.ref)&&validMoney(r.costCents)&&r.costCents<=(r.policy==="asset-only"?q.gross:q.fee)&&!refs.has(r.ref.trim().toLowerCase()),"Ошибка расчёта Rental");refs.add(r.ref.trim().toLowerCase())}else requireValue(r.ref===undefined&&r.costCents===undefined&&r.paidDate===undefined,"Незакрытая аренда не может начислять Merit");
     }
   }
 
@@ -197,16 +202,16 @@ globalThis.NVModel = (() => {
   function caseRelations(d,id){
     const c=d.cases.find(x=>x.id===id);if(!c)return null;
     const shards=d.shards.filter(s=>s.caseId===id),ids=new Set(shards.map(s=>s.id)),tasks=d.tasks.filter(t=>ids.has(t.shardId)),moves=d.moves.filter(m=>ids.has(m.shardId)),rentals=(d.rentals||[]).filter(r=>r.caseId===id),posts=(d.network?.posts||[]).filter(p=>p.caseId===id),deals=(d.network?.deals||[]).filter(x=>x.caseId===id),members=new Set([ownerOf(d,c)]);
-    for(const s of shards){if(s.assignee)members.add(s.assignee);for(const x of sharesFor(s))members.add(x.memberId);const team=d.teams.find(t=>t.id===s.teamId);for(const m of team?.memberIds||[])members.add(m)}
+    for(const s of shards){if(s.assignee)members.add(s.assignee);for(const x of sharesFor(s))members.add(x.memberId);const team=d.teams.find(t=>t.id===s.teamId);for(const m of s.participants||team?.memberIds||[])members.add(m)}
     for(const t of tasks)if(t.assignee)members.add(t.assignee);
-    const stock=new Map();for(const m of moves){const key=JSON.stringify([m.itemId,m.shardId,m.recipientId||null]);const x=stock.get(key)||{itemId:m.itemId,shardId:m.shardId,recipientId:m.recipientId||null,qty:0};x.qty+=m.type==="issue"?m.qty:m.type==="return"?-m.qty:0;stock.set(key,x)}
+    const stock=new Map();for(const m of moves){const key=JSON.stringify([m.itemId,m.shardId,m.recipientId||null]);const x=stock.get(key)||{itemId:m.itemId,shardId:m.shardId,recipientId:m.recipientId||null,qty:0};x.qty+=m.type==="issue"?m.qty:["return","consume"].includes(m.type)?-m.qty:0;stock.set(key,x)}
     return {case:c,shards,tasks,moves,rentals,posts,deals,memberIds:[...members].filter(Boolean),stock:[...stock.values()].filter(x=>x.qty!==0),finance:financialCase(d,id),cash:(d.cashLedger||[]).filter(e=>e.caseId===id)};
   }
   function normalizeNetwork(d,n){
     const validCase=id=>d.cases.some(c=>c.id===id)?id:null;
     const posts=(n?.posts||[]).map(p=>({...p,kind:p.kind||"post",caseId:validCase(p.caseId),likes:p.likes||[],comments:p.comments||[]}));
     const deals=(n?.deals||[]).map(x=>({...x,caseId:validCase(x.caseId)||validCase("network-"+x.id)}));
-    return {posts,deals};
+    return {posts,deals,...(d.network?.threads?{threads:d.network.threads}:{})};
   }
   function validateNetwork(d){
     if(d.network===undefined)return;const n=d.network,hasCase=id=>id===null||d.cases.some(c=>c.id===id);
@@ -214,7 +219,7 @@ globalThis.NVModel = (() => {
     for(const list of [n.posts,n.deals])requireValue(list.every(x=>x&&ident(x.id))&&new Set(list.map(x=>x.id)).size===list.length,"Повторный ID Network");
     requireValue(n.posts.every(p=>ident(p.author)&&typeof p.text==="string"&&p.text.length<=1200&&p.text.trim()&&typeof p.created==="string"&&["post","video","offer","available"].includes(p.kind)&&hasCase(p.caseId)&&Array.isArray(p.likes)&&Array.isArray(p.comments)&&p.comments.every(c=>c&&ident(c.author)&&typeof c.text==="string"&&c.text.length<=500)&&(!["offer","available"].includes(p.kind)||(label(p.title)&&label(p.region)&&amount(p.budget)))),"Ошибка публикации Network");
     requireValue(n.deals.every(x=>ident(x.postId)&&label(x.title)&&label(x.region)&&amount(x.budget)&&typeof x.terms==="string"&&x.terms.length<=4000&&hasCase(x.caseId)),"Ошибка сделки Network");
-    const linked=n.deals.filter(x=>x.caseId).map(x=>x.caseId);requireValue(new Set(linked).size===linked.length,"Case уже связан со сделкой");
+    const linked=n.deals.filter(x=>x.caseId&&!x.shardId).map(x=>x.caseId);requireValue(new Set(linked).size===linked.length,"Case уже связан со сделкой");
   }
 
   function validate(d) {
@@ -238,9 +243,9 @@ globalThis.NVModel = (() => {
     const held = new Map();
     const skuMovements=new Map();
     for (const m of d.moves) {
-      requireValue((["receive","writeoff"].includes(m.type) ? m.shardId===null : has(d.shards,m.shardId))&&has(d.garage,m.itemId)&&has(d.crew,m.actor)&&Number.isSafeInteger(m.qty)&&m.qty>0&&["issue","return","receive","writeoff"].includes(m.type),"Ошибка движения");
-      const key = m.shardId+"/"+m.itemId;
-      const balance = (held.get(key)||0) + (m.type==="issue"?m.qty:m.type==="return"?-m.qty:0);
+      requireValue((["receive","writeoff"].includes(m.type) ? m.shardId===null : has(d.shards,m.shardId))&&has(d.garage,m.itemId)&&has(d.crew,m.actor)&&Number.isSafeInteger(m.qty)&&m.qty>0&&work.stockKinds.includes(m.type),"Ошибка движения");
+      const key = JSON.stringify([m.shardId,m.itemId,m.recipientId||null]);
+      const balance = (held.get(key)||0) + (m.type==="issue"?m.qty:["return","consume"].includes(m.type)?-m.qty:0);
       requireValue(balance>=-0.000001,"Возврат превышает выдачу");
       held.set(key,balance);
       skuMovements.set(m.itemId,(skuMovements.get(m.itemId)||0)+(m.type==="receive"||m.type==="return"?m.qty:-m.qty));
@@ -248,6 +253,7 @@ globalThis.NVModel = (() => {
     validateFinance(d);
     validateRental(d);
     validateNetwork(d);
+    work.validate(d);
     return d;
   }
   function apply(source, action, p) {
@@ -265,7 +271,8 @@ globalThis.NVModel = (() => {
         requireValue(label(p.title)&&optional(p.description,500),"Укажите название Team");
         const members=[...new Set([p.captainId,...(p.memberIds||[])])];
         requireValue(has(d.crew,p.captainId)&&members.length<=40&&members.every(id=>has(d.crew,id)),"Выберите капитана и участников");
-        d.teams.push({id:p.id,name:p.title.trim(),description:(p.description||"").trim(),captainId:p.captainId,memberIds:members});
+        if(p.consent)requireValue(p.captainId===actor.id,"Первым капитаном становится создатель бригады");
+        d.teams.push({id:p.id,name:p.title.trim(),description:(p.description||"").trim(),captainId:p.captainId,memberIds:p.consent?[actor.id]:members,...(p.consent?{membershipPolicy:"invitation",invites:members.filter(id=>id!==actor.id)}:{})});
         break;
       }
       case "team-update": {
@@ -276,7 +283,8 @@ globalThis.NVModel = (() => {
         const members=[...new Set([p.captainId,...(p.memberIds||[])])];
         requireValue(has(d.crew,p.captainId)&&members.length<=40&&members.every(id=>has(d.crew,id)),"Выберите капитана и участников");
         // Reassigning a Team does not alter already accepted Shards.
-        Object.assign(team,{name:p.title.trim(),description:(p.description||"").trim(),captainId:p.captainId,memberIds:members});
+        if(team.membershipPolicy==="invitation"){allowed(team.captainId===actor.id&&p.captainId===team.captainId);team.invites=[...new Set([...(team.invites||[]),...members.filter(id=>!team.memberIds.includes(id))])];}
+        Object.assign(team,{name:p.title.trim(),description:(p.description||"").trim(),captainId:p.captainId,memberIds:team.membershipPolicy==="invitation"?team.memberIds:members});
         break;
       }
       case "team-assign": {
@@ -284,7 +292,7 @@ globalThis.NVModel = (() => {
         const team=d.teams.find(t=>t.id===p.teamId);
         allowed(team && team.captainId!==actor.id);
         const c=d.cases.find(x=>x.id===s.caseId);financePlanEditable(d,c);delete s.shares;delete s.organizerId;
-        s.teamId=team.id;
+        s.teamId=team.id;s.participants=team.memberIds.slice();
         s.assignee=team.captainId;
         break;
       }
@@ -327,18 +335,18 @@ globalThis.NVModel = (() => {
         break;
       }
       case "network-save": {d.network=normalizeNetwork(d,p.network);const old=source.network?.deals||[];for(const x of old.filter(x=>x.caseId)){const y=d.network.deals.find(v=>v.id===x.id);requireValue(y&&y.caseId===x.caseId&&y.budget===x.budget&&y.terms===x.terms,"Связанная сделка уже зафиксирована в Case")}break}
-      case "network-case": {allowed(lead);const x=d.network?.deals.find(v=>v.id===p.dealId);requireValue(x&&!x.caseId,"Case уже создан или сделка не найдена");const id="network-"+x.id;requireValue(!has(d.cases,id),"Case уже существует");d.cases.push({id,economy:"free-v105",ownerId:actor.id,title:x.title,city:x.region,price:x.budget,address:"",notes:x.terms,files:[],counterpartyId:null});x.caseId=id;const post=d.network.posts.find(v=>v.id===x.postId);if(post&&!post.caseId)post.caseId=id;break}
-      case "case": allowed(lead); d.cases.push({id:p.id,economy:"free-v105",ownerId:actor.id,title:p.title,city:p.city,price:p.price,address:p.address||"",notes:p.notes||"",files:p.files||[],counterpartyId:p.counterpartyId||null}); break;
+      case "network-case": {allowed(lead);const x=d.network?.deals.find(v=>v.id===p.dealId);requireValue(x&&!x.caseId,"Case уже создан или сделка не найдена");const id="network-"+x.id;requireValue(!has(d.cases,id),"Case уже существует");d.cases.push({id,meritPolicy:meritEngine.policy,economy:"free-v105",ownerId:actor.id,title:x.title,city:x.region,price:x.budget,address:"",notes:x.terms,files:[],counterpartyId:null});x.caseId=id;const post=d.network.posts.find(v=>v.id===x.postId);if(post&&!post.caseId)post.caseId=id;break}
+      case "case": allowed(lead); d.cases.push({id:p.id,meritPolicy:meritEngine.policy,economy:"free-v105",ownerId:actor.id,title:p.title,city:p.city,price:p.price,address:p.address||"",notes:p.notes||"",files:p.files||[],counterpartyId:p.counterpartyId||null}); break;
       case "finance-activate": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);requireValue(!c.fin&&c.price>0,"Финансовый план уже активен или бюджет нулевой");const f=financialCase(d,c.id);requireValue(f.ready,"Распределите весь бюджет по Shards и назначьте участвующих организаторов");requireValue(f.feeCovered,"Оставьте в Case сумму для оплаты комиссий Shards");c.economy="free-v105";c.fin={active:true,ownerId:actor.id,settled:false,receipts:[],payouts:[]};break}
       case "finance-convert": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);financeEditable(d,c);requireValue(c.fin&&c.economy!=="free-v105","Case уже бесплатный");delete c.fin;c.economy="free-v105";break}
       case "finance-deactivate": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);financeEditable(d,c);requireValue(c.fin&&c.economy==="free-v105","Нет активного бесплатного плана");delete c.fin;break}
       case "finance-receipt": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);requireValue(c.fin&&!c.fin.settled,"Активируйте финансовый план");const f=financialCase(d,c.id);requireValue(validMoney(p.cents)&&p.cents>0&&f.received+p.cents<=f.due&&cashDate(p.date)&&label(p.ref),"Проверьте сумму, дату и ссылку на оплату");requireValue(!c.fin.receipts.some(x=>x.id===p.id||x.ref.trim().toLowerCase()===p.ref.trim().toLowerCase()),"Платёж уже записан");requireValue(d.shards.filter(s=>s.caseId===c.id).every(s=>s.assignee),"Сначала назначьте ответственных за все Shards");c.fin.receipts.push({id:p.id,cents:p.cents,date:p.date,ref:p.ref.trim()});break}
       case "finance-settle": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);const f=financialCase(d,c.id);requireValue(f.active&&!f.settled&&f.fullyPaid&&f.allAccepted&&f.ready&&f.feeCovered&&f.rows.every(r=>r.memberId&&r.net>=0),"Нужны полная оплата, принятые Shards и покрытие комиссий");c.fin.settled=true;if(p.date!==undefined){requireValue(cashDate(p.date),"Некорректная дата расчёта");c.fin.settledDate=p.date}break}
       case "finance-payout": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);const f=financialCase(d,c.id),person=f.people.find(x=>x.memberId===p.memberId);requireValue(f.settled&&person&&person.available>0&&cashDate(p.date)&&label(p.ref),"Выплата недоступна или уже подтверждена");c.fin.payouts.push({memberId:p.memberId,cents:person.available,date:p.date,ref:p.ref.trim()});break}
-      case "finance-case-budget": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(!d.shards.some(s=>s.caseId===c.id&&s.status!=="draft"),"Нельзя менять бюджет после сдачи работ");requireValue(amount(p.price)&&p.price>0,"Проверьте бюджет");c.price=p.price;break}
-      case "finance-shard-budget": {allowed(s&&s.status==="draft");const c=d.cases.find(x=>x.id===s.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(amount(p.price)&&p.price>=0,"Проверьте бюджет");s.price=p.price;delete s.shares;delete s.organizerId;break}
-      case "finance-shares": {allowed(s&&s.status==="draft");const c=d.cases.find(x=>x.id===s.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(s.assignee&&Array.isArray(p.shares),"Назначьте ответственного");s.shares=p.shares;if(freeEconomy(c))s.organizerId=p.organizerId||s.assignee;break}
-      case "finance-shard-cancel": {allowed(s&&s.status==="draft");const c=d.cases.find(x=>x.id===s.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(!d.moves.some(m=>m.shardId===s.id),"Сначала урегулируйте складские операции");requireValue(!d.tasks.some(t=>t.shardId===s.id&&t.status!=="todo"),"Нельзя отменить начатые задачи");d.tasks=d.tasks.filter(t=>t.shardId!==s.id);d.shards=d.shards.filter(x=>x.id!==s.id);break}
+      case "finance-case-budget": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(!d.shards.some(s=>s.caseId===c.id&&s.status!=="draft"),"Нельзя менять бюджет после сдачи работ");requireValue(amount(p.price)&&p.price>0,"Проверьте бюджет");if(c.meritPolicy===meritEngine.policy)requireValue(cents(p.price)>=cents(c.price),"Выпуск Merit уже зафиксирован");c.price=p.price;break}
+      case "finance-shard-budget": {allowed(s&&s.status==="draft"&&(!s.phase||s.phase==="published"));const c=d.cases.find(x=>x.id===s.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(amount(p.price)&&p.price>=0,"Проверьте бюджет");s.price=p.price;delete s.shares;delete s.organizerId;break}
+      case "finance-shares": {allowed(s&&s.status==="draft"&&(!s.phase||s.phase==="published"));const c=d.cases.find(x=>x.id===s.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(s.assignee&&Array.isArray(p.shares),"Назначьте ответственного");s.shares=p.shares;if(freeEconomy(c))s.organizerId=p.organizerId||s.assignee;break}
+      case "finance-shard-cancel": {allowed(s&&s.status==="draft"&&(!s.phase||s.phase==="published"));const c=d.cases.find(x=>x.id===s.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(!d.moves.some(m=>m.shardId===s.id),"Сначала урегулируйте складские операции");requireValue(!d.tasks.some(t=>t.shardId===s.id&&t.status!=="todo"),"Нельзя отменить начатые задачи");d.tasks=d.tasks.filter(t=>t.shardId!==s.id);d.shards=d.shards.filter(x=>x.id!==s.id);break}
       case "finance-case-cancel": {const c=d.cases.find(x=>x.id===p.caseId);financeOwner(d,c,actor);financePlanEditable(d,c);requireValue(!d.shards.some(s=>s.caseId===c.id)&&!(d.cashLedger||[]).some(e=>e.caseId===c.id)&&!(d.rentals||[]).some(r=>r.caseId===c.id)&&!(d.network?.deals||[]).some(x=>x.caseId===c.id),"Case связан с работами, финансами или сделкой; удаление недоступно");if(d.network)for(const post of d.network.posts)if(post.caseId===c.id)post.caseId=null;d.cases=d.cases.filter(x=>x.id!==c.id);break}
       case "case-media": {
         allowed(ownsCase(d,p.caseId));
@@ -400,8 +408,8 @@ globalThis.NVModel = (() => {
         break;
       }
       case "shard": {const c=d.cases.find(x=>x.id===p.caseId);financePlanEditable(d,c);financeOwner(d,c,actor);}
-        requireValue(Math.round(100*p.price)+d.shards.filter(s=>s.caseId===p.caseId).reduce((n,s)=>n+Math.round(100*s.price),0)<=Math.round(100*(d.cases.find(c=>c.id===p.caseId)?.price||0)),"Shard превышает доступный бюджет Project"); d.shards.push({id:p.id,title:p.title,kind:p.kind,price:p.price,caseId:p.caseId,assignee:p.assignee||null,createdBy:actor.id,status:"draft",notes:p.notes||"",files:p.files||[]}); break;
-      case "assign": allowed(s && s.status==="draft");financeOwner(d,d.cases.find(x=>x.id===s.caseId),actor); financePlanEditable(d,d.cases.find(x=>x.id===s.caseId)); s.assignee=p.assignee; s.teamId=null; delete s.shares; delete s.organizerId; break;
+        requireValue(Math.round(100*p.price)+d.shards.filter(s=>s.caseId===p.caseId&&s.phase!=="cancelled").reduce((n,s)=>n+Math.round(100*s.price),0)<=Math.round(100*(d.cases.find(c=>c.id===p.caseId)?.price||0)),"Shard превышает доступный бюджет Project"); d.shards.push({id:p.id,title:p.title,kind:p.kind,price:p.price,caseId:p.caseId,assignee:p.assignee||null,createdBy:actor.id,skill:p.skill||null,...(p.volume?{volume:Number(p.volume),unit:String(p.unit||"шт.")}:{}),...(p.negotiated?{phase:"published",proposal:{by:actor.id,cents:cents(p.price),scope:p.notes||p.title}}:{}),status:"draft",notes:p.notes||"",files:p.files||[]}); break;
+      case "assign": allowed(s && s.status==="draft");financeOwner(d,d.cases.find(x=>x.id===s.caseId),actor); financePlanEditable(d,d.cases.find(x=>x.id===s.caseId)); s.assignee=p.assignee; s.teamId=null; delete s.participants; delete s.shares; delete s.organizerId; break;
       case "task": {
         allowed(s && s.status==="draft" && (ownsCase(d,s.caseId)||s.assignee===actor.id));
         requireValue(label(p.title)&&optional(p.notes,2000),"Укажите название и описание задачи");
@@ -415,9 +423,9 @@ globalThis.NVModel = (() => {
         t.status=p.status;
         break;
       }
-      case "submit": allowed(s && s.status==="draft" && s.assignee===actor.id); requireValue(d.tasks.filter(t=>t.shardId===s.id).every(t=>t.status==="done"),"Завершите все задачи Shard перед приёмкой"); s.status="submitted"; break;
-      case "accept": case "revise": allowed(s && s.status==="submitted" && actor.id!==s.assignee&&ownsCase(d,s.caseId)); s.status=action==="accept"?"accepted":"draft"; break;
-      case "finance-self-accept": {allowed(s&&s.status==="submitted"&&s.assignee===actor.id);financeOwner(d,d.cases.find(x=>x.id===s.caseId),actor);s.status="accepted";s.selfAccepted=true;break}
+      case "submit": allowed(s && s.status==="draft" && (!s.phase||["agreed","in-progress"].includes(s.phase)) && !s.proposal && !s.cancelBy && s.assignee===actor.id); requireValue(d.tasks.filter(t=>t.shardId===s.id).every(t=>t.status==="done"),"Завершите все задачи Shard перед приёмкой"); s.status="submitted"; break;
+      case "accept": case "revise": allowed(s && s.status==="submitted" && !["disputed","cancelled"].includes(s.phase) && !s.proposal && !s.cancelBy && actor.id!==s.assignee&&ownsCase(d,s.caseId)); s.status=action==="accept"?"accepted":"draft"; break;
+      case "finance-self-accept": {allowed(s&&s.status==="submitted"&&!["disputed","cancelled"].includes(s.phase)&&!s.proposal&&!s.cancelBy&&s.assignee===actor.id);financeOwner(d,d.cases.find(x=>x.id===s.caseId),actor);s.status="accepted";s.selfAccepted=true;break}
       case "material": {
         allowed(stock);
         requireValue(label(p.title)&&Number.isSafeInteger(p.qty)&&p.qty>=0,"Укажите название и целое количество");
@@ -445,12 +453,15 @@ globalThis.NVModel = (() => {
       }
 
       case "rental-partner": {const external=p.external===true;allowed(!external||lead);requireValue(label(p.name)&&label(p.region),"Укажите название и регион");if(!external)requireValue(!(d.rentalPartners||[]).some(x=>x.memberId===actor.id),"У вас уже есть профиль аренды");d.rentalPartners=[...(d.rentalPartners||[]),{id:p.id,...(external?{}:{memberId:actor.id}),name:p.name.trim(),region:p.region.trim(),contact:String(p.contact||"").trim(),notes:String(p.notes||"").trim()}];break}
-      case "rental-listing": {allowed(managesRental(d,p.partnerId,actor.id));d.rentalListings=[...(d.rentalListings||[]),{id:p.id,partnerId:p.partnerId,title:p.title,kind:p.kind,dailyCents:p.dailyCents,notes:String(p.notes||"")}];break}
-      case "rental-request": {const l=(d.rentalListings||[]).find(x=>x.id===p.listingId);requireValue(l,"Предложение не найдено");requireValue(rentalProvider(d,l.partnerId)!==actor.id,"Нельзя арендовать собственное оборудование");d.rentals=[...(d.rentals||[]),{id:p.id,listingId:l.id,partnerId:l.partnerId,renterId:actor.id,brokerId:p.brokerId||null,caseId:p.caseId||null,start:p.start,end:p.end,dailyCents:l.dailyCents,status:"requested"}];break}
+      case "rental-listing": {allowed(managesRental(d,p.partnerId,actor.id));d.rentalListings=[...(d.rentalListings||[]),{id:p.id,assetId:p.assetId||p.id,partnerId:p.partnerId,title:p.title,kind:p.kind,dailyCents:p.dailyCents,notes:String(p.notes||"")}];break}
+      case "rental-request": {const l=(d.rentalListings||[]).find(x=>x.id===p.listingId);requireValue(l,"Предложение не найдено");requireValue(rentalProvider(d,l.partnerId)!==actor.id,"Нельзя арендовать собственное оборудование");d.rentals=[...(d.rentals||[]),{id:p.id,policy:"asset-only",assetId:l.assetId||l.id,listingId:l.id,partnerId:l.partnerId,renterId:actor.id,brokerId:p.brokerId||null,caseId:p.caseId||null,start:p.start,end:p.end,dailyCents:l.dailyCents,status:"requested"}];break}
       case "rental-confirm": case "rental-return": case "rental-cancel": {const r=(d.rentals||[]).find(x=>x.id===p.id);allowed(r&&(managesRental(d,r.partnerId,actor.id)||(action==="rental-cancel"&&r.renterId===actor.id&&r.status==="requested")));if(action==="rental-confirm"){requireValue(r.status==="requested","Неверный статус");r.status="confirmed"}else if(action==="rental-return"){requireValue(r.status==="confirmed"&&cashDate(p.date)&&p.date>=r.end,"Подтвердите возврат после окончания аренды");r.status="returned"}else{requireValue(["requested","confirmed"].includes(r.status),"Закрытую аренду отменить нельзя");r.status="cancelled"}break}
       case "rental-settle": {const r=(d.rentals||[]).find(x=>x.id===p.id);allowed(r&&managesRental(d,r.partnerId,actor.id));requireValue(r.status==="returned","Сначала подтвердите возврат");requireValue(p.paidCents===rentalQuote(r).gross,"Подтвердите полную оплату аренды");r.status="settled";r.costCents=p.costCents;r.paidDate=p.date;r.ref=String(p.ref||"").trim();break}
 
-      default: throw Error("Неизвестная операция");
+      default: work.apply(d,action,p);
+    }
+    if (s && s.status==="accepted" && ["accept","finance-self-accept"].includes(action) && d.cases.find(c=>c.id===s.caseId).meritPolicy===meritEngine.policy) {
+      s.release={rows:meritEngine.allocation(s,sharesFor(s),apportion),skill:s.skill||null,teamId:s.teamId||null,date:p.date||null};
     }
     return validate(d);
   }
@@ -492,5 +503,5 @@ globalThis.NVModel = (() => {
     d.labReport={operations,checks,groups};return validate(d);
   }
 
-  return {roles,migrate,validate,apply,financialCase,financialMember,sharesFor,classes,cents,meritShard,organizerOf,rentalKinds,rentalQuote,rentalCapital,rentalProvider,managesRental,ownsCase,caseRelations,normalizeNetwork,meritDirections,meritPassport,alphaLab};
+  return {roles,migrate,validate,apply,financialCase,financialMember,sharesFor,classes,cents,meritShard,work,organizerOf,rentalKinds,rentalQuote,rentalCapital,rentalProvider,managesRental,ownsCase,caseRelations,normalizeNetwork,meritDirections,meritPassport,alphaLab};
 })();

@@ -75,7 +75,9 @@ let lab=sessionStorage.getItem(BASE+"_mode")==="alpha";
 let KEY=workspaceKey(activeWorkspace().id)+(lab?"_alpha_lab_v1":"");
 const  $=s=>document.querySelector(s), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initial=()=>({version:1,cases:[{id:"demo-1",title:"PV Dachmontage · Demo",city:"Stockach",price:12500},{id:"demo-2",title:"Solarprojekt · Demo",city:"Singen",price:8300},{id:"demo-3",title:"Anmeldung · Demo",city:"Überlingen",price:3900},{id:"demo-4",title:"PV Anlage · Demo",city:"Konstanz",price:6400}],shards:[{id:"sample-dc",title:"Монтаж DC · Demo",kind:"DC",caseId:"demo-1",price:800,assignee:"member-0",status:"draft"},{id:"sample-ac",title:"Подключение AC · Demo",kind:"AC",caseId:"demo-2",price:1400,assignee:null,status:"draft"},{id:"sample-plan",title:"Проектирование · Demo",kind:"Projektierung",caseId:"demo-4",price:640,assignee:null,status:"draft"}],garage:[{id:"rail",title:"Einlegeschiene 5,90 м",qty:24,art:"rail"},{id:"clamp",title:"Mittelklemme 1,8 см",qty:48,art:"clamp"},{id:"module",title:"PV-модуль",qty:18,art:"module"},{id:"vertical",title:"CN37 · вертикаль",qty:36,art:"vertical"},{id:"van",title:"Sprinter 313 · Demo",qty:1,art:"van"},{id:"car",title:"Seat Leon · Demo",qty:1,art:"car"},{id:"trailer",title:"Anhänger · Demo",qty:1,art:"trailer"}],crew:[{name:"Demo Monteur",role:"Monteur"}],tasks:[]});
-const {roles,migrate,validate,apply}=NVModel;
+const {roles,migrate,validate}=NVModel;
+let collecting=null;
+function apply(source,type,payload){if(collecting)collecting.push({type,payload});return NVModel.apply(source,type,payload);}
 const actor=()=>state.crew.find(c=>c.id===(lab?state.actor:account()?.actorId||state.actor));
 const lead=()=>actor().role===roles[0], warehouse=()=>lead()||actor().role===roles[2];
 // Workspace snapshots live in IndexedDB; small account/settings records remain in localStorage.
@@ -98,23 +100,55 @@ function readStore(){
 }
 function readProjectState(){try{readStore()}catch{damaged=true;state=validate(migrate(initial()));history=[]}}
 function projectError(error){return error?.name==="QuotaExceededError"?"Хранилище устройства заполнено. Проект не сохранён, исходные данные не изменены. Освободите место на устройстве и повторите.":error?.message||"Не удалось сохранить проект."}
-async function change(operation,undo=false,recovery=false){
+async function change(operation,undo=false,recovery=false,envelope=null){
+ const observedRaw=raw, before=state;
+ const prior=!damaged&&raw?JSON.parse(raw):null;
+ const base={format:1,data:before,history,...(prior?.audit?{audit:prior.audit}:{})};
+ const revision=base.audit?.events.length||0;
+ const command=envelope||{commandId:crypto.randomUUID(),actorId:before.actor,expectedRevision:revision,type:undo?"workspace.undo":recovery?"workspace.restore":"workspace.edit",payload:{}};
+ const adopt=saved=>{raw=saved;projectRecords.set(KEY,saved);readStore();render();};
  const write=async()=>{
   if(!projectReady)throw Error("Хранилище ещё не готово.");
   if(!bootAccountId||account()?.id!==bootAccountId)throw Error("Аккаунт изменился. Откройте приложение снова.");
   if(damaged&&!recovery)throw Error("Повреждённые данные. Откройте настройки для восстановления.");
-  const proposed=operation();if(lab?proposed.labSeed!=="alpha-v1":!!proposed.labSeed)throw Error("Нельзя смешивать ALPHA LAB и рабочие данные");const next=validate({...proposed,actor:lab?proposed.actor:account()?.actorId||state.actor}),past=undo?history.slice(0,-1):[...history,state].slice(-10);
+  if(envelope){
+    const disk=await projectLoad(KEY);
+    if(disk&&NVTSKEvents.receipt(JSON.parse(disk),command)){adopt(disk);return;}
+  }
+  if((undo||recovery)&&base.audit?.events.length)throw Error("Для изменения подтверждённой истории используйте корректирующую операцию.");
+  let proposed;const actions=[];
+  collecting=actions;
+  try{proposed=operation(before);}finally{collecting=null;}
+  if(!envelope&&actions.length){
+    command.type=actions.length===1?actions[0].type:"workspace.batch";
+    command.payload=actions.length===1?actions[0].payload:{actions};
+  }
+  if(lab?proposed.labSeed!=="alpha-v1":!!proposed.labSeed)throw Error("Нельзя смешивать ALPHA LAB и рабочие данные");const next=validate({...proposed,actor:lab?proposed.actor:account()?.actorId||state.actor}),past=undo?history.slice(0,-1):[...history,state].slice(-10);
   if((undo||recovery)&&!damaged){const protectedRecords=d=>JSON.stringify(d.cases.filter(c=>c.fin&&(c.fin.receipts.length||c.fin.settled||c.fin.payouts.length)).map(c=>({id:c.id,fin:c.fin,economy:c.economy,ownerId:c.ownerId,price:c.price,shards:d.shards.filter(s=>s.caseId===c.id).map(s=>({id:s.id,price:s.price,assignee:s.assignee,organizerId:s.organizerId,createdBy:s.createdBy,shares:s.shares,status:s.status}))})));if((state.network!==undefined&&next.network===undefined)||JSON.stringify((state.network?.deals||[]).filter(d=>d.caseId))!==JSON.stringify((next.network?.deals||[]).filter(d=>d.caseId))||protectedRecords(state)!==protectedRecords(next)||JSON.stringify((state.rentals||[]).filter(r=>r.status==="settled"))!==JSON.stringify((next.rentals||[]).filter(r=>r.status==="settled")))throw Error("Time Machine и импорт не могут отменить подтверждённые финансовые записи. Сохраните резервную копию; исправление платежей требует отдельной операции.");}
-  const record=JSON.stringify({format:1,data:next,history:past});
-  await projectWrite(KEY,raw,record,damaged);
+  const prepared=NVTSKEvents.prepare(base,command,()=>next);
+  const record=JSON.stringify({...prepared,history:past});
+  try{await projectWrite(KEY,observedRaw,record,damaged);}
+  catch(error){
+    const latest=await projectLoad(KEY);
+    if(latest&&NVTSKEvents.receipt(JSON.parse(latest),command)){adopt(latest);return;}
+    throw error;
+  }
   raw=record;state=next;history=past;damaged=false;render();
  };
  try{if(navigator.locks)await navigator.locks.request(KEY,write);else await write();return true}
  catch(error){alert(projectError(error));return false}
 }
+function dispatch(type,payload,id=crypto.randomUUID()){
+ const rec=raw?JSON.parse(raw):{};
+ const original=type==="stock-correction"?rec.audit?.events.find(e=>e.payload?.id===payload.originalId):null;
+ if(type==="stock-correction"&&!original){alert("Исходное событие отсутствует в журнале");return Promise.resolve(false);}
+ const cmd={commandId:id,type,payload,actorId:state.actor,expectedRevision:rec.audit?.events.length||0,
+   entityId:payload.shardId||payload.caseId||payload.id||null,corrects:original?.id||null};
+ return change(before=>apply(before,type,payload),false,false,cmd);
+}
 const money=n=>Number(n||0).toLocaleString("de-DE",{maximumFractionDigits:2});
 const shardCount=n=>n+" Shard"+(n===1?"":"s");
-const pct=id=>{const s=state.shards.filter(x=>x.caseId===id);return s.length?Math.round(100*s.filter(x=>x.status==="accepted").length/s.length):0};
+const pct=id=>NVModel.work.progress(state.shards.filter(x=>x.caseId===id))??0;
 const button=(label,action,id)=>'<button data-action="'+action+'" '+(id?'data-id="'+esc(id)+'"':"")+'>'+label+'</button>';
 const panel=(title,route,body)=>'<section class="panel"><div class="panelhead"><h2>'+title+'</h2><button data-route="'+route+'">Открыть →</button></div>'+body+'</section>';
 const stat=(symbol,label,value,detail)=>'<div class="stat"><span class="symbol">'+symbol+'</span><div><strong>'+esc(value)+'</strong><label>'+label+'</label><small>'+detail+'</small></div></div>';
@@ -127,6 +161,7 @@ const row=c=>'<button class="case" data-route="case/'+esc(c.id)+'"><span class="
 const shard=s=>'<button class="shard" data-route="case/'+esc(s.caseId)+'"><span class="ring" style="--p:'+(s.status==="accepted"?100:0)+'%"><b>'+(s.status==="accepted"?"100%":"0%")+'</b></span><span><strong>'+esc(s.title)+'</strong><small>'+esc(s.kind)+' · '+esc(statusName[s.status])+'</small></span><b>›</b></button>';
 const iconPaths={
  pv:"M2 12l10-8 10 8 M5 11v9h14v-9 M7 12h10l-1 5H6z M11 12l-1 5 M7 14h10",
+ panel:"M5 5h16l-3 13H2z M4 11h15 M10 5 7 18 M16 5l-3 13 M9 21h6",
  electric:"M13 2L5 14h6l-1 8 9-13h-7z",
  grid:"M3 5h6v6H3z M15 13h6v6h-6z M9 8h4l3 5 M6 11v5h9 M15 5h4v4",
  open:"M5 19 19 5M7 5h12v12",
@@ -155,42 +190,69 @@ const mapTowns = [
 ];
 let dashboardRegion = null;
 const selectedMapSites = new Map();
+const mapFilters = new Map();
+const cloudAtlas = window.parent !== window && new URLSearchParams(location.search).get("embed") === "grid";
 
 function locationSwitch(activeRegion) {
   const links = NVTrainingMaps.regions.map(region => {
     const selected = selectedMapSites.get(region.route);
     const href = "#" + region.route + (selected ? "/" + selected : "");
     const current = region === activeRegion ? ' aria-current="location"' : "";
-    return '<a href="'+href+'" data-map-region="'+region.route+'"'+current+'><b>'+region.name+'</b><span>'+region.work+'</span></a>';
+    return '<a href="'+href+'" data-map-region="'+region.route+'"'+current+'>'+esc(region.displayName)+'</a>';
   });
   return '<nav class="map-locations" aria-label="Учебные локации">'+links.join("")+'</nav>';
+}
+function regionalOffers(region) {
+  if(cloudAtlas||!account())return "";
+  const offers=NVModel.work.market(state,region.displayName);
+  if(!offers.length)return "";
+  return '<details class="map-offers"><summary>Предложения в регионе · '+offers.length+'</summary>'+
+    offers.map(p=>'<a href="#messenger" data-offer-id="'+esc(p.id)+'">'+esc(p.title)+' · '+(p.closedBy?"Занято":"Открыто")+'</a>').join("")+'</details>';
 }
 
 function trainingMap(region, selected, inline = false) {
   const wanted = selected || selectedMapSites.get(region.route);
-  const site = region.sites.find(s => s.id === wanted) || region.sites[0];
+  const filter = mapFilters.get(region.route);
+  const requested = region.sites.find(s => s.id === wanted);
+  if (selected && requested && requested.trade !== filter) mapFilters.delete(region.route);
+  const activeTrade = mapFilters.get(region.route);
+  const visible = region.sites.filter(s => !activeTrade || s.trade === activeTrade);
+  const site = visible.find(s => s.id === wanted) ||
+    visible.find(s => region.route === "map-osnabrueck" && s.code === "ЭЛ-03") || visible[0];
   selectedMapSites.set(region.route,site.id);
-  const stored = id => lab && account() ? state.cases.find(c => c.id === id) : null;
+  const stored = id => !cloudAtlas && lab && account() ? state.cases.find(c => c.id === id) : null;
   const title = s => esc(stored(s.id)?.title || s.title);
-  const pins = region.sites.map((s,i) => {
-    const {x,y} = NVTrainingMaps.position(region,s);
-    return '<button type="button" class="region-pin" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%" data-map-site="'+s.id+'" aria-label="'+title(s)+' · '+s.place+'" aria-pressed="'+(s.id===site.id)+'"><b>'+icon(region.route==='map-bodensee'?'pv':'electric')+'</b><span>'+esc(s.label || s.place)+'</span></button>';
+  const filters = Object.entries(NVTrainingMaps.trades).map(([key, trade]) => {
+    const count = region.sites.filter(s => s.trade === key).length;
+    return '<button type="button" class="trade-chip" data-trade-filter="'+key+'" aria-pressed="'+(key===activeTrade)+'">'+
+      icon(trade.icon)+'<span>'+trade.label+'</span><b>'+count+'</b></button>';
   }).join("");
-  const options = region.sites.map((s,i) =>
-    '<option value="'+s.id+'"'+(s.id===site.id?" selected":"")+'>'+(i+1)+' · '+title(s)+'</option>').join("");
+  const pins = visible.map(s => {
+    const {x,y} = NVTrainingMaps.position(region,s);
+    return '<button type="button" class="region-pin" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%" data-map-site="'+s.id+
+      '" data-trade="'+s.trade+'" data-side="'+(x>70?'left':'right')+'" aria-label="'+s.code+' · '+title(s)+' · '+esc(s.place)+
+      '" aria-pressed="'+(s.id===site.id)+'"><b>'+icon(NVTrainingMaps.trades[s.trade].icon)+'</b><span>'+s.code+'</span><small>'+esc(s.place)+'</small></button>';
+  }).join("");
+  const options = visible.map(s =>
+    '<option value="'+s.id+'"'+(s.id===site.id?" selected":"")+'>'+s.code+' · '+title(s)+'</option>').join("");
   const record = stored(site.id);
-  let action = '<a class="region-open" href="#map-enter/'+site.id+'">Открыть Case в ALPHA LAB</a>';
-  if (record) action = '<a class="region-open" href="#case/'+site.id+'">Открыть Case →</a>';
-  else if (account()) action = '<button class="region-open" data-action="'+(lab?'prepare-map':'sandbox')+'" data-training-case="'+site.id+'">Открыть Case в ALPHA LAB</button>';
-  const locality = esc(site.place) + (site.modules ? ' · '+esc(record?.pvPlan?.roofType || site.roof) : ' · '+region.city);
-  return '<section class="dna-atlas surface region-atlas" data-atlas-card data-region="'+region.route+'"'+(inline?' data-dashboard-atlas':'')+'>'+
-    '<header class="module-head"><h2>Карта объектов</h2><span class="meta">ALPHA LAB</span></header>'+locationSwitch(region)+
-    '<div class="region-body"><div class="region-map"><img src="'+region.image+'" width="1260" height="1003" alt="'+region.alt+'">'+pins+
-    '<span class="region-north" aria-label="Север">↑ N</span><a class="region-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>'+
-    '<div class="region-details"><button class="close-site" type="button" data-close-site aria-label="Свернуть карточку объекта">×</button><label><span>Объект <small>'+region.sites.length+' на карте</small></span><select data-map-select>'+options+'</select></label>'+
-    '<p class="region-place">'+locality+'</p><p>'+esc(site.scope)+'</p>'+action+
-    '<small>Учебные точки. Точные адреса не указаны.</small></div></div>'+
-    (account()?'<a class="map-workspace-link" href="#map-projects">Карта всех объектов пространства →</a>':'')+'</section>';
+  let action = '';
+  if (!cloudAtlas && account()) action = record ?
+    '<a class="region-open" href="#case/'+site.id+'">Открыть учебный Case</a>' :
+    '<button class="region-open" data-action="'+(lab?'prepare-map':'sandbox')+'" data-training-case="'+site.id+'">Открыть учебный Case</button>';
+  const heading = site.trade === 'pv' ? 'Монтаж PV-модулей' : site.task;
+  return '<section class="dna-atlas surface region-atlas site-open" data-atlas-card data-region="'+region.route+'"'+(inline?' data-dashboard-atlas':'')+'>'+
+    '<header class="map-bar"><h2>Карта объектов</h2><span class="map-demo">Демо</span></header>'+locationSwitch(region)+
+    '<div class="region-body"><div class="region-map"><div class="map-filters" role="group" aria-label="Виды работ">'+filters+'</div>'+
+    '<div class="region-window" tabindex="0" role="region" aria-label="Карта '+esc(region.name)+'"><div class="region-plane">'+
+    '<img src="'+region.image+'" width="1260" height="1003" alt="'+region.alt+'">'+pins+'</div></div>'+
+    '<div class="map-tools"><span class="region-north" aria-label="Север">N</span><button type="button" data-map-zoom aria-pressed="false" aria-label="Увеличить карту">+</button></div>'+
+    '<a class="region-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>'+
+    '<div class="region-details"><div class="region-ribbon"><span>Объект <strong>'+site.code+'</strong> · '+esc(site.place)+'</span><button class="close-site" type="button" data-close-site aria-label="Свернуть карточку объекта">×</button></div>'+
+    '<h3>'+esc(heading)+'</h3><p class="region-place">'+(site.trade==='pv'?esc(site.task):title(site))+'</p>'+
+    '<details class="region-work"><summary>Задание</summary><p>'+(site.trade==='pv'?title(site)+'. ':'')+esc(site.scope)+'</p>'+action+'</details></div>'+
+    '<label class="region-picker"><span>Список объектов</span><select aria-label="Выбрать объект" data-map-select>'+options+'</select></label></div>'+
+    regionalOffers(region)+(!cloudAtlas && account()?'<a class="map-workspace-link" href="#map-projects">Объекты пространства</a>':'')+'</section>';
 }
 
 function replaceTrainingMap(card, region, siteId) {
@@ -201,24 +263,57 @@ function replaceTrainingMap(card, region, siteId) {
   return next;
 }
 
-document.addEventListener("click",event=>{
- const close=event.target.closest("[data-close-site]");
- if(!close)return;
- const card=close.closest("[data-atlas-card]");
- card.classList.remove("site-open");
- card.querySelector('[data-map-site][aria-pressed=true]')?.focus({preventScroll:true});
-});
+function setMapZoom(card, zoomed) {
+  card.classList.toggle("map-zoomed", zoomed);
+  const button = card.querySelector("[data-map-zoom]");
+  button.textContent = zoomed ? "−" : "+";
+  button.setAttribute("aria-label", zoomed ? "Показать всю карту" : "Увеличить карту");
+  button.setAttribute("aria-pressed", String(zoomed));
+}
 function selectMapSite(control, id) {
   const card = control.closest("[data-atlas-card]");
   const region = NVTrainingMaps.forRoute(card.dataset.region);
   if (!region?.sites.some(site => site.id === id)) return;
-  const next = replaceTrainingMap(card,region,id);next.classList.add("site-open");
+  const viewport = card.querySelector(".region-window");
+  const camera = {zoomed: card.classList.contains("map-zoomed"), x: viewport.scrollLeft, y: viewport.scrollTop};
+  const next = replaceTrainingMap(card,region,id);
+  if (camera.zoomed) {
+    setMapZoom(next,true);
+    next.querySelector(".region-window").scrollTo(camera.x,camera.y);
+  }
   if (!card.hasAttribute("data-dashboard-atlas")) window.history.replaceState(null,"","#"+region.route+"/"+id);
-  const target = control.hasAttribute("data-map-site") ? '[data-map-site="'+id+'"]' : "[data-map-select]";
+  const target = control.hasAttribute("data-trade-filter") ? '[data-trade-filter="'+control.dataset.tradeFilter+'"]' :
+    control.hasAttribute("data-map-site") ? '[data-map-site="'+id+'"]' : "[data-map-select]";
   next.querySelector(target).focus({preventScroll:true});
 }
 
 document.addEventListener("click",event => {
+  const close = event.target.closest("[data-close-site]");
+  if (close) {
+    const card = close.closest("[data-atlas-card]");
+    card.classList.remove("site-open");
+    card.querySelector('[data-map-site][aria-pressed=true]').focus({preventScroll:true});
+    return;
+  }
+  const zoom = event.target.closest("[data-map-zoom]");
+  if (zoom) {
+    const card = zoom.closest("[data-atlas-card]"), viewport = card.querySelector(".region-window");
+    const zoomed = !card.classList.contains("map-zoomed");
+    setMapZoom(card, zoomed);
+    const pin = card.querySelector('[data-map-site][aria-pressed=true]');
+    viewport.scrollTo(zoomed ? pin.offsetLeft - viewport.clientWidth/2 : 0, zoomed ? pin.offsetTop - viewport.clientHeight/2 : 0);
+    return;
+  }
+  const chip = event.target.closest("[data-trade-filter]");
+  if (chip) {
+    const card = chip.closest("[data-atlas-card]"), region = NVTrainingMaps.forRoute(card.dataset.region);
+    const key = chip.dataset.tradeFilter, active = mapFilters.get(region.route) === key ? null : key;
+    mapFilters.set(region.route, active);
+    const options = region.sites.filter(site => !active || site.trade === active);
+    const chosen = options.find(site => site.id === selectedMapSites.get(region.route)) || options[0];
+    selectMapSite(chip, chosen.id);
+    return;
+  }
   const pin = event.target.closest("[data-map-site]");
   if (pin) { selectMapSite(pin,pin.dataset.mapSite); return; }
   const link = event.target.closest("[data-map-region]");
@@ -559,8 +654,112 @@ function shardDetail(id){
  const sh=state.shards.find(x=>x.id===id);
  if(!sh)return heading("Shard не найден");
  const project=state.cases.find(c=>c.id===sh.caseId);
- return '<button class="back" data-route="case/'+esc(project.id)+'/work">← '+esc(project.title)+'</button><section class="panel shard-workspace"><div class="shard-workspace-heading"><div><small>PROJECT / SHARD / TASKS</small><h1>'+esc(sh.title)+'</h1><p>'+esc(project.title)+' · '+esc(sh.kind)+' · '+esc(member(sh.assignee))+'</p><span class="fieldstatus" data-status="'+esc(sh.status)+'">'+esc(statusName[sh.status])+'</span></div>'+projectCover(project)+'</div><p>'+esc(sh.notes||"")+'</p><div class="shard-work-progress"><span>Выполнено '+taskProgress(sh.id)+'%</span><div class="progress"><i style="width:'+taskProgress(sh.id)+'%"></i></div></div>'+taskRows(sh)+'<div class="shard-work-actions">'+(sh.status==="draft"&&sh.assignee===state.actor?button("Передать на приёмку","submit",sh.id):"")+(sh.status==="submitted"&&ownsCase(sh.caseId)&&state.actor!==sh.assignee?button("Принять Shard","accept",sh.id)+button("На доработку","revise",sh.id):"")+(sh.status==="submitted"&&ownsCase(sh.caseId)&&state.actor===sh.assignee&&finOwner(NVModel.financialCase(state,sh.caseId))?button("Самоподтверждение","finance-self-accept",sh.id):"")+'</div></section>'+finShardPanel(sh)+lobbySection("Материалы и участники",lobbyLink("case/"+project.id+"/stock","Материалы Case →"),'<p>Складские движения и получатели привязаны к этому Shard.</p>'+lobbyLink("lager/"+project.id,"Открыть склад Case")+lobbyLink("case/"+project.id+"/people","Команда Case"));
+ return '<button class="back" data-route="case/'+esc(project.id)+'/work">← '+esc(project.title)+'</button><section class="panel shard-workspace"><div class="shard-workspace-heading"><div><small>PROJECT / SHARD / TASKS</small><h1>'+esc(sh.title)+'</h1><p>'+esc(project.title)+' · '+esc(sh.kind)+' · '+esc(member(sh.assignee))+'</p><span class="fieldstatus" data-status="'+esc(sh.status)+'">'+esc(statusName[sh.status])+'</span></div>'+projectCover(project)+'</div><p>'+esc(sh.notes||"")+'</p><div class="shard-work-progress"><span>Выполнено '+taskProgress(sh.id)+'%</span><div class="progress"><i style="width:'+taskProgress(sh.id)+'%"></i></div></div>'+taskRows(sh)+'<div class="shard-work-actions">'+(sh.status==="draft"&&sh.assignee===state.actor&&!sh.proposal&&!sh.cancelBy&&(!sh.phase||["agreed","in-progress"].includes(sh.phase))?button("Передать на приёмку","submit",sh.id):"")+(sh.status==="submitted"&&ownsCase(sh.caseId)&&state.actor!==sh.assignee?button("Принять Shard","accept",sh.id)+button("На доработку","revise",sh.id):"")+(sh.status==="submitted"&&ownsCase(sh.caseId)&&state.actor===sh.assignee&&finOwner(NVModel.financialCase(state,sh.caseId))?button("Самоподтверждение","finance-self-accept",sh.id):"")+'</div></section>'+workPanel(sh)+finShardPanel(sh)+lobbySection("Материалы и участники",lobbyLink("case/"+project.id+"/stock","Материалы Case →"),'<p>Складские движения и получатели привязаны к этому Shard.</p>'+lobbyLink("lager/"+project.id,"Открыть склад Case")+lobbyLink("case/"+project.id+"/people","Команда Case"));
 }
+function workForm(type, entity, body, label) {
+  return '<form class="work-form" data-work-command="'+esc(type)+'" data-entity="'+esc(entity)+'">'+body+
+    '<button type="submit">'+esc(label)+'</button></form>';
+}
+function workPanel(sh) {
+  const project=state.cases.find(c=>c.id===sh.caseId), own=ownsCase(project.id), worker=sh.assignee===state.actor;
+  const f=NVModel.financialCase(state,project.id);
+  if(!f.meritPolicy)return "";
+  const form=(type,body,label)=>workForm(type,sh.id,body,label);
+  const pending=(state.workLogs||[]).filter(l=>l.shardId===sh.id && (own||l.memberId===state.actor));
+  let html=finLine("Резерв Shard",meritFmt(sh.phase==="cancelled"?0:NVModel.cents(sh.price)))+
+    finLine("Начислено",meritFmt(sh.release?.rows.reduce((n,x)=>n+x.amount,0)||0));
+  if(sh.volume)html+=finLine("Принятый объём",(sh.status==="accepted"?sh.volume:sh.acceptedVolume||0)+" / "+sh.volume+" "+sh.unit);
+  if(sh.proposal&&(worker||own)){
+    html+=finLine("Предложенные условия",sh.proposal.scope+" · "+euroCents(sh.proposal.cents));
+    if(sh.proposal.by!==state.actor)html+=form("work-agree","","Подтвердить условия");
+  }
+  if(sh.phase==="agreed"&&worker)html+=form("work-start","","Начать работу");
+  if(sh.status!=="accepted"&&sh.phase!=="cancelled"&&(worker||own||sh.participants?.includes(state.actor)||sh.shares?.some(r=>r.memberId===state.actor))) {
+    if(!sh.proposal)html+='<details><summary>Предложить изменение</summary>'+form("work-propose",
+      '<label>Стоимость, €<input name="amount" type="number" step=".01" min=".01" required></label><label>Объём работ<input name="scope" required maxlength="2000"></label>',"Предложить условия")+'</details>';
+    if(own&&sh.volume)html+=form("partial-work",'<label>Принятый объём на сегодня<input name="volume" type="number" min="1" step="1" required></label>',"Подтвердить объём");
+    if(worker||sh.participants?.includes(state.actor)||sh.shares?.some(r=>r.memberId===state.actor)) html+=form("work-log",
+      '<label>Начало смены<input name="start" type="datetime-local" required></label><label>Часы<input name="hours" type="number" step="1" min="1" max="24" required></label>',"Записать часы");
+    html+='<details><summary>Спор и отмена</summary>'+form("work-dispute",'<label>Причина<input name="reason" required></label>',"Открыть спор")+
+      (sh.cancelBy===state.actor?"":form("work-cancel","",sh.cancelBy?"Подтвердить отмену":"Предложить отмену"))+'</details>';
+  }
+  for(const log of pending){
+    html+=finLine(member(log.memberId),log.hours+" ч · "+(log.status==="confirmed"?"Подтверждено":"На подтверждении"));
+    if(log.status==="pending"&&(sh.createdBy||project.ownerId)===state.actor)html+=workForm("confirm-hours",log.id,"","Подтвердить часы");
+  }
+  if(state.garage.length&&warehouse()&&sh.status!=="accepted"&&sh.phase!=="cancelled"){
+    const items=state.garage.map(i=>[i.id,i.title+" · "+NVModel.work.inventory(state,i.id).available+" свободно"]);
+    html+='<details><summary>Материалы Shard</summary>'+form("stock",select("itemId","Материал",items)+
+      select("type","Движение",[["reserve","Зарезервировать"],["unreserve","Снять резерв"],["issue","Выдать"],["return","Вернуть"],["consume","Израсходовать"]])+
+      select("recipientId","Получатель",state.crew.map(m=>[m.id,displayMemberName(m)]),sh.assignee)+
+      '<label>Количество<input name="qty" type="number" min="1" step="1" required></label>',"Записать движение")+'</details>';
+  }
+  for(const move of state.moves.filter(m=>m.shardId===sh.id&&m.type==="issue"&&m.recipientId===state.actor&&!m.acknowledged)){
+    html+=workForm("stock-ack",move.id,"","Подтвердить получение · "+move.qty+" "+state.garage.find(i=>i.id===move.itemId).title);
+  }
+  return lobbySection("Работа по Shard","",html);
+}
+let skillPerspective="personal";
+function skillPanel(){
+  const mine=state.teams.filter(t=>t.memberIds.includes(state.actor));
+  const scopes=[["personal","Личный"],...mine.map(t=>["team/"+t.id,t.name]),...(lead()?[["company","Компания"]]:[])];
+  if(!scopes.some(([key])=>key===skillPerspective))skillPerspective="personal";
+  const [scope,teamId]=skillPerspective.split("/");
+  const cells=NVModel.work.skillGrid(state,scope,scope==="team"?teamId:state.actor);
+  const total=cells.reduce((n,c)=>n+c.merit,0),hours=cells.reduce((n,c)=>n+c.hours,0);
+  const perspectives=scopes.map(([k,label])=>'<button type="button" data-work-scope="'+esc(k)+'" aria-pressed="'+(k===skillPerspective)+'">'+esc(label)+'</button>').join("");
+  const vectors=cells.map((c,i)=>{
+    // Keep an anchor in its original direction when additional skills appear.
+    let hash=0;for(const letter of c.skill)hash=(Math.imul(31,hash)+letter.codePointAt(0))>>>0;
+    const angle=(hash%360)*Math.PI/180, strength=c.merit?Math.log1p(c.merit/100):0;
+    const length=8+64*strength/(strength+5),x=110+length*Math.cos(angle),y=84+length*Math.sin(angle);
+    return '<g><title>'+esc(c.name)+' · '+meritFmt(c.merit)+'</title><line x1="110" y1="84" x2="'+x+'" y2="'+y+'"/><circle cx="'+x+'" cy="'+y+'" r="3"/></g>';
+  }).join("");
+  const chart=cells.length?'<svg class="skill-vectors" viewBox="0 0 220 168" role="img" aria-label="Vector Map навыков"><circle cx="110" cy="84" r="3"/>'+vectors+'</svg>':'<p class="hint">Добавьте навык в профиле. После приёмки работы на карте появится начисленный Merit.</p>';
+  const me=actor();
+  const rows=cells.map(c=>'<div class="skill-row"><strong>'+esc(c.name)+'</strong><span>'+c.hours+' ч · '+meritFmt(c.merit)+'</span><small>'+(c.verified?"Подтверждён работой":"Заявлен")+'</small></div>').join("");
+  const availability={free:"Свободен",busy:"Занят",partial:"Частично свободен",agreement:"По договорённости"};
+  const card=scope==="personal"?finLine("Мои условия",me.rateCents?euroCents(me.rateCents)+" / ч":"Ставка не указана")+
+    finLine("Доступность",availability[me.availability]||"Не указана")+
+    '<details><summary>Мои условия</summary>'+workForm("work-profile",me.id,
+      '<label>Моя ставка, €/ч<input name="amount" type="number" min="0" step=".01" value="'+(me.rateCents===undefined?"":me.rateCents/100)+'"></label>'+
+      select("availability","Доступность",Object.entries(availability),me.availability||"agreement"),"Сохранить")+'</details>':"";
+  return lobbySection("Skill Grid","",'<div class="skill-scopes">'+perspectives+'</div>'+chart+finLine("Подтверждено",hours+" ч · "+meritFmt(total))+rows+card);
+}
+function marketPanel(){
+  const listings=NVModel.work.market(state),threads=(state.network?.threads||[]).filter(t=>[t.author,t.other].includes(state.actor));
+  const offers=listings.map(p=>'<div class="skill-row" data-offer-id="'+esc(p.id)+'"><strong>'+esc(p.title)+'</strong><span>'+esc(p.region)+' · '+(p.closedBy?"Занято":"Открыто")+'</span>'+
+    (!p.closedBy&&p.author!==state.actor&&!threads.some(t=>t.postId===p.id)?workForm("grid-contact",p.id,"","Обсудить предложение"):"")+'</div>').join("");
+  const dialogs=threads.map(t=>{
+    const cases=state.cases.filter(c=>[t.author,t.other].includes(c.ownerId)&&c.meritPolicy&&!c.fin);
+    const messages=t.messages.map(m=>'<p><strong>'+esc(member(m.by))+'</strong> '+esc(m.text)+'</p>').join("");
+    let actions=t.shardId?lobbyLink("shard/"+t.shardId,"Открыть Shard"):workForm("grid-message",t.id,'<label>Сообщение<input name="text" required maxlength="2000"></label>',"Отправить");
+    if(!t.shardId&&cases.length)actions+='<details><summary>Условия сделки</summary>'+workForm("grid-terms",t.id,select("caseId","Case",cases.map(c=>[c.id,c.title]))+
+      select("skill","Навык",Object.entries(NVModel.work.skills))+'<label>Стоимость, €<input name="amount" type="number" min=".01" step=".01" required></label><label>Работа<input name="scope" required maxlength="240"></label>',"Предложить")+'</details>';
+    if(t.terms)actions+=finLine(t.terms.scope,euroCents(t.terms.cents));
+    if(t.terms&&!t.shardId&&!t.agreements.includes(state.actor))actions+=workForm("grid-confirm",t.id,'<input type="hidden" name="version" value="'+t.version+'">',"Согласовать сделку");
+    return '<article><h3>'+esc(listings.find(p=>p.id===t.postId)?.title||"Предложение")+'</h3>'+messages+actions+'</article>';
+  }).join("");
+  return lobbySection("Предложения и переговоры",lobbyLink("grid","Лента Grid"),(offers||'<p class="hint">Предложений пока нет.</p>')+'<p class="hint">'+NVModel.work.priceReference(state)+'</p>')+
+    lobbySection("Сообщения","",dialogs||'<p class="hint">Диалог начинается с предложения в Grid.</p>');
+}
+document.addEventListener("submit",async event=>{
+  const form=event.target.closest("[data-work-command]");if(!form)return;event.preventDefault();
+  const type=form.dataset.workCommand,id=form.dataset.entity,p=Object.fromEntries(new FormData(form));
+  if(type==="grid-contact"){p.postId=id;p.id=form.dataset.intent||crypto.randomUUID();}
+  else if(type.startsWith("grid-")||["stock-ack","confirm-hours"].includes(type))p.id=id;
+  else if(type.startsWith("team-"))p.teamId=id;
+  else if(type==="stock-correction"){p.originalId=id;p.id=form.dataset.intent||crypto.randomUUID();}
+  else {p.shardId=id;if(["work-log","stock"].includes(type))p.id=form.dataset.intent||crypto.randomUUID();}
+  for(const k of ["hours","volume","qty","version"])if(k in p)p[k]=Number(p[k]);
+  if("amount" in p){p.cents=p.amount===""?null:finParse(p.amount,true);delete p.amount;}
+  form.dataset.intent ||= p.id && ["stock","stock-correction","work-log","grid-contact"].includes(type)?p.id:crypto.randomUUID();
+  const submit=form.querySelector("[type=submit]");submit.disabled=true;
+  try{await dispatch(type,p,form.dataset.intent);}finally{submit.disabled=false;}
+});
+document.addEventListener("click",event=>{
+  const b=event.target.closest("[data-work-scope]");if(b){skillPerspective=b.dataset.workScope;render();}
+});
 function caseMaterialHistory(caseId){
  const related=new Set(state.shards.filter(s=>s.caseId===caseId).map(s=>s.id));
  const moves=state.moves.filter(m=>related.has(m.shardId)).slice().reverse();
@@ -713,7 +912,7 @@ function teamsWorkspace() {
       ${team.description?`<p>${esc(team.description)}</p>`:""}
       ${captain?`<a class="grid-captain" href="#member/${esc(captain.id)}">${memberAvatar(captain)}<span><small>Капитан бригады</small><strong>${esc(displayMemberName(captain))}</strong></span></a>`:""}
       <dl class="grid-team-facts">${facts.map(([n,label])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join("")}</dl>
-      <details><summary>Состав бригады</summary><div class="grid-team-members">${members.map(c=>`<a href="#member/${esc(c.id)}">${memberAvatar(c)}<span>${esc(displayMemberName(c))}<small>${esc(c.headline||displayRole(c))}</small></span></a>`).join("")}</div></details>
+      ${team.invites?.includes(state.actor)?workForm("team-join",team.id,"","Принять приглашение"):""}${team.memberIds.includes(state.actor)&&team.captainId!==state.actor?workForm("team-leave",team.id,"","Покинуть бригаду"):""}<details><summary>Состав бригады</summary><div class="grid-team-members">${members.map(c=>`<a href="#member/${esc(c.id)}">${memberAvatar(c)}<span>${esc(displayMemberName(c))}<small>${esc(c.headline||displayRole(c))}</small></span></a>`).join("")}</div></details>
       ${shards.length?`<details><summary>Назначенные работы</summary>${shards.map(sh=>`<a class="grid-assignment" href="#shard/${esc(sh.id)}"><span>${esc(sh.title)}</span><small>${esc(statusName[sh.status])}</small></a>`).join("")}</details>`:""}
     </article>`;
   }).join("");
@@ -919,8 +1118,8 @@ function meritPassportPanel(id=state.actor,full=false){
  const rows=entries.map(e=>'<article class="nv111-event"><div class="nv111-event-main"><small class="nv111-source">'+esc(e.direction)+' · '+esc(e.source)+'</small><strong>'+esc(e.title)+'</strong><span>'+esc(e.detail)+'</span><small>'+esc(e.date|| (e.status==="locked"?"Дата начисления ещё не определена":"Дата расчёта не записана"))+' · '+labels[e.status]+'</small></div><div class="nv111-event-side"><b class="nv111-'+e.status+'">'+(e.status==="released"?"+":"")+meritFmt(e.amount)+'</b>'+(e.shardId?lobbyLink("shard/"+e.shardId,"Shard →"):e.rentalId?lobbyLink("rental/"+e.rentalId,"Сделка →"):e.caseId?lobbyLink("case/"+e.caseId+"/finance","Case →"):"")+'</div></article>').join("");
  const breakdown=full?'<details class="nv111-breakdown"><summary>Сводка по направлениям</summary>'+Object.entries(p.directions).map(([k,x])=>finLine(k+" · "+NVModel.meritDirections[k],meritFmt(x.released)+" · ожидает "+meritFmt(x.locked)+(x.historical?" · исторические "+meritFmt(x.historical):""))).join("")+'</details>':"";
  const holder=state.crew.find(person=>person.id===id);
- const identity=full && holder ? '<div class="passport-id"><img src="art/nvtsk-approved.webp" alt=""><div><small>MERIT PASSPORT</small><strong>'+esc(displayMemberName(holder))+'</strong><span>'+esc(holder.company || (lab ? "ALPHA LAB" : activeWorkspace().name))+'</span></div></div>' : "";
- return lobbySection("Цифровой паспорт Merit",full?"":lobbyLink("merit","Все события →"),identity+'<div class="nv111-balance"><div><small>Подтверждённые Merit</small><b>'+meritFmt(t.released)+'</b></div><div><small>Ожидают расчёта</small><b>'+meritFmt(t.locked)+'</b></div></div>'+(t.historical?finLine("Исторические Merit · v104",meritFmt(t.historical)):"")+breakdown+'<div class="nv111-events">'+(rows||'<p class="hint">Подтверждённые события появятся после расчёта по Case или аренде.</p>')+'</div>'+(full?'<p class="hint">Паспорт формируется из финансовых записей. Направления — категории событий, не дополнительные токены. Черновики и незакрытые работы не дают доступных Merit. Исторические правила v104 показаны отдельно.</p>':""))
+ const identity=full && holder ? '<div class="passport-id"><img src="art/nvtsk-approved.webp" alt=""><div><small>MERIT</small><strong>'+esc(displayMemberName(holder))+'</strong><span>'+esc(holder.company || (lab ? "ALPHA LAB" : activeWorkspace().name))+'</span></div></div>' : "";
+ return lobbySection("Merit",full?"":lobbyLink("merit","Все события →"),identity+'<div class="nv111-balance"><div><small>Подтверждённые Merit</small><b>'+meritFmt(t.released)+'</b></div><div><small>Ожидают расчёта</small><b>'+meritFmt(t.locked)+'</b></div></div>'+(t.historical?finLine("Исторические Merit · v104",meritFmt(t.historical)):"")+breakdown+'<div class="nv111-events">'+(rows||'<p class="hint">Здесь появятся принятые работы.</p>')+'</div>'+(full?'<p class="hint">Для новых проектов Merit начисляется при окончательной приёмке Shard. Исторические записи сохраняют правила своего проекта.</p>':""))
 }
 function finOwner(f){return f.ownerId===state.actor}
 function finEditable(f){return finOwner(f)&&!f.settled&&f.receipts.length===0}
@@ -928,7 +1127,7 @@ function finPlanEditable(f){return finEditable(f)&&!(f.policy==="free-v105"&&f.a
 const finStatus={expected:"Ожидается",review:"На приёмке",confirmed:"Подтверждено",available:"К выплате",paid:"Выплачено",unassigned:"Не назначено"};
 function finMemberPanel(id=state.actor){const f=NVModel.financialMember(state,id);return lobbySection("Мой заработок",lobbyLink("finance","Расчёты →"),'<div class="nv104-grid">'+[["Ожидается",f.expected],["На приёмке",f.review],["Подтверждено",f.confirmed],["К выплате",f.available],["Выплачено / оставлено",f.paid]].map(([k,v])=>'<div><small>'+k+'</small><b>'+euroCents(v)+'</b></div>').join("")+'</div>'+finLine("Merit · подтверждено",meritFmt(NVModel.meritPassport(state,id).totals.released))+finLine("Merit · ожидает расчёта",meritFmt(f.meritLocked))+lobbyLink("merit","Цифровой паспорт →")+'<p class="nv103-muted">Доли Merit включают замороженные начисления. Merit не удерживаются из заработка и не являются евро. Выплаты подтверждаются вручную.</p>'+f.cases.map(p=>{const c=state.cases.find(x=>x.id===p.caseId);return lobbyRow("case/"+c.id,c.title,"Заработок · "+euroCents(p.net)+" · "+meritFmt(p.merit)+" / заморожено "+meritFmt(p.meritLocked||0),euroCents(p.available)+" к выплате")}).join(""))}
 function finCasePanel(id){const f=NVModel.financialCase(state,id),owner=finOwner(f),editable=finEditable(f),shards=state.shards.filter(s=>s.caseId===id);
-const free=f.policy==="free-v105";const overview=finLine("Бюджет работ",euroCents(f.budget))+(free?finLine("Комиссии платформы","0,00 €")+finLine("Распределено по Shards",euroCents(f.allocated))+finLine("Осталось распределить",euroCents(f.remaining)):finLine("Историческая комиссия Case 1%",euroCents(f.caseFee))+finLine("Исторические комиссии Shards",euroCents(f.shardFees)))+finLine("К оплате заказчиком",euroCents(f.due))+finLine("Подтверждено поступлений",euroCents(f.received))+finLine("Осталось получить",euroCents(f.due-f.received))+finLine("Merit · эмиссия",meritFmt(f.meritMinted))+(free?finLine("Merit · заморожено",meritFmt(f.meritLocked))+finLine("Merit · разблокировано",meritFmt(f.meritReleased))+finLine("Merit · фонд платформы",meritFmt(f.meritPlatform+f.meritPlatformLocked)):"")+(f.settled&&!free?finLine("Резерв Merit · расчётное отчисление",euroCents(f.reserve))+finLine("Развитие",euroCents(f.development))+finLine("Операционные расходы",euroCents(f.operations)):"");
+const free=f.policy==="free-v105";const overview=finLine("Бюджет работ",euroCents(f.budget))+(free?finLine("Комиссии платформы","0,00 €")+finLine("Распределено по Shards",euroCents(f.allocated))+finLine("Осталось распределить",euroCents(f.remaining)):finLine("Историческая комиссия Case 1%",euroCents(f.caseFee))+finLine("Исторические комиссии Shards",euroCents(f.shardFees)))+finLine("К оплате заказчиком",euroCents(f.due))+finLine("Подтверждено поступлений",euroCents(f.received))+finLine("Осталось получить",euroCents(f.due-f.received))+finLine("Merit · эмиссия",meritFmt(f.meritMinted))+(f.meritPolicy?finLine("Свободный Merit Case",meritFmt(f.meritFree))+finLine("В резерве Shards",meritFmt(f.meritLocked))+finLine("Начислено после приёмки",meritFmt(f.meritReleased))+finLine("Условный эквивалент фонда",euroCents(f.illustrativeFundCents)):free?finLine("Merit · заморожено",meritFmt(f.meritLocked))+finLine("Merit · разблокировано",meritFmt(f.meritReleased))+finLine("Merit · фонд платформы",meritFmt(f.meritPlatform+f.meritPlatformLocked)):"")+(f.settled&&!free?finLine("Резерв Merit · расчётное отчисление",euroCents(f.reserve))+finLine("Развитие",euroCents(f.development))+finLine("Операционные расходы",euroCents(f.operations)):"");
 const rows=f.rows.map(r=>'<div class="nv104-line"><span>'+esc(r.memberId?member(r.memberId):"Не назначено")+' · '+esc(r.className)+'<small>'+esc(r.shardId?shards.find(s=>s.id===r.shardId)?.title:"Остаток Case")+' · '+esc(f.settled&&f.payouts.some(p=>p.memberId===r.memberId)?"Выплачено / оставлено":finStatus[r.status])+'</small></span><strong>'+euroCents(r.net)+'</strong></div>').join("");
 const people=f.people.map(p=>'<div class="nv104-line"><span>'+esc(member(p.memberId))+'<small>Нетто '+euroCents(p.net)+' · комиссия '+euroCents(p.commission)+'</small></span><div><b>'+euroCents(p.paid||p.available)+'</b>'+(owner&&p.available>0?'<button data-action="new-finance-payout" data-id="'+esc(id)+'" data-member="'+esc(p.memberId)+'">'+(p.memberId===f.ownerId?"Подтвердить остаток":"Подтвердить выплату")+'</button>':"")+'</div></div>').join("");
 let actions="";
@@ -939,8 +1138,8 @@ if(owner&&f.active&&!f.settled&&f.fullyPaid&&f.allAccepted)actions+=button("За
 if(editable&&!f.active&&!shards.some(s=>s.status!=="draft"))actions+=button("Изменить бюджет Case","new-finance-case-budget",id);
 if(editable&&!f.active&&!shards.length&&!(state.cashLedger||[]).some(e=>e.caseId===id)&&!(state.rentals||[]).some(r=>r.caseId===id)&&!(state.network?.deals||[]).some(d=>d.caseId===id))actions+=button("Отменить Case","finance-case-cancel",id);
 return '<section class="panel nv103-panel nv104-fin"><div class="nv103-section-head"><h2>Финансовый расчёт Case</h2><span class="nv104-tag">'+(f.settled?"РАСЧЁТ ЗАКРЫТ":free?(f.active?"БЕСПЛАТНЫЙ · АКТИВЕН":"БЕСПЛАТНЫЙ · ПЛАН"):"ИСТОРИЧЕСКИЙ v104")+'</span></div>'+overview+(free&&!f.ready?'<p class="nv104-warn">Для активации нужны минимум один Shard, 100% бюджета и организатор с положительной долей работы в каждом Shard.</p>':"")+(!f.feeCovered?'<p class="nv104-warn">Оставьте в Case '+euroCents(f.shardFees)+' на комиссии Shards. Сейчас остаток '+euroCents(f.remaining)+'.</p>':"")+'<div class="nv104-actions">'+actions+'</div><h3>Доли участия · план / начисления</h3>'+rows+(free?'<h3>Merit участников</h3>'+f.people.map(p=>finLine(member(p.memberId),meritFmt(p.merit+p.meritLocked))).join('')+finLine('Фонд NVTSK',meritFmt(f.meritPlatform+f.meritPlatformLocked))+(f.unassignedMerit?finLine('Пока не назначено',meritFmt(f.unassignedMerit)):''):'')+(f.settled?'<h3>Расчёты с участниками</h3>'+people:"")+(f.receipts.length?'<h3>Подтверждённые поступления</h3>'+f.receipts.map(e=>finLine(e.date+" · "+e.ref,euroCents(e.cents))).join(""):"")+(f.payouts.length?'<h3>Подтверждённые выплаты / остаток</h3>'+f.payouts.map(e=>finLine(e.date+" · "+member(e.memberId)+" · "+e.ref,euroCents(e.cents))).join(""):"")+'<p class="nv103-muted">Ручное подтверждение фактических платежей. Это не перевод денег. Личный денежный журнал не суммируется с начислениями автоматически.</p></section>'}
-function finShardPanel(sh){const f=NVModel.financialCase(state,sh.caseId),rows=NVModel.sharesFor(sh),free=f.policy==="free-v105",ms=free?NVModel.meritShard(sh):null,edit=finEditable(f)&&(!free||!f.active)&&sh.status==="draft";return lobbySection("Распределение Shard","",finLine("Бюджет",euroCents(NVModel.cents(sh.price)))+finLine("Комиссия",free?"0,00 €":euroCents(Math.floor((NVModel.cents(sh.price)+50)/100)))+(rows.map(r=>finLine(member(r.memberId)+" · "+r.className,euroCents(r.cents))).join("")||'<p>Назначьте ответственного исполнителя.</p>')+(ms?'<h3>Merit · '+(f.settled?"разблокировано":"заморожено")+'</h3>'+finLine("Эмиссия Shard",meritFmt(ms.total))+finLine("Участники · 80%",meritFmt(ms.work))+ms.workRows.map(x=>finLine(member(x.memberId),meritFmt(x.merit))).join("")+finLine("Организатор · 10% · "+(ms.organizerId?member(ms.organizerId):"не назначен"),meritFmt(ms.organize))+finLine("Создатель Case · 5% · "+member(f.ownerId),meritFmt(ms.caseReward))+finLine("NVTSK · 5%",meritFmt(ms.platform)):"")+(edit?'<div class="nv104-actions">'+button("Распределить доли","new-finance-shares",sh.id)+button("Изменить бюджет","new-finance-shard-budget",sh.id)+button("Отменить Shard","finance-shard-cancel",sh.id)+'</div>':"")+'<p class="nv103-muted">Деньги полностью распределяются между участниками. Merit — отдельные единицы; повторной эмиссии нет.</p>')}
-function finReservePanel(){let minted=0,locked=0,released=0,platform=0,platformLocked=0,unassigned=0,legacyReserve=0,legacy=0,turnover=0;for(const c of state.cases){const f=NVModel.financialCase(state,c.id);if(f.policy==="free-v105"){minted+=f.meritMinted;locked+=f.meritLocked;released+=f.meritReleased;platform+=f.meritPlatform;platformLocked+=f.meritPlatformLocked;unassigned+=f.unassignedMerit;if(f.settled)turnover+=f.budget}else{legacy+=f.meritMinted;legacyReserve+=f.reserve}}return lobbySection("MERIT · бесплатная экономика","",finLine("Подтверждённый оборот",euroCents(turnover))+finLine("Эмиссия через Shards",meritFmt(minted))+finLine("Заморожено",meritFmt(locked))+finLine("Разблокировано",meritFmt(released))+finLine("Участники · разблокировано",meritFmt(released-platform))+finLine("NVTSK · фонд Merit",meritFmt(platform))+finLine("NVTSK · заморожено",meritFmt(platformLocked))+finLine("Не назначено · в составе замороженных",meritFmt(unassigned))+finLine("Денежные комиссии","0,00 €")+'<p class="nv103-muted">Фонд Merit — внутренние единицы, не денежная прибыль. Рекламный доход и денежное обеспечение будут отдельным модулем. Обмен на евро не подключён.</p>'+(legacy||legacyReserve?'<h3>Исторические расчёты v104</h3>'+finLine("Историческая эмиссия",meritFmt(legacy))+finLine("Исторический расчётный резерв",euroCents(legacyReserve)):""))}
+function finShardPanel(sh){const f=NVModel.financialCase(state,sh.caseId),rows=NVModel.sharesFor(sh),free=f.policy==="free-v105",ms=free&&!f.meritPolicy?NVModel.meritShard(sh):null,edit=finEditable(f)&&(!free||!f.active)&&sh.status==="draft";return lobbySection("Распределение Shard","",finLine("Бюджет",euroCents(NVModel.cents(sh.price)))+finLine("Комиссия",free?"0,00 €":euroCents(Math.floor((NVModel.cents(sh.price)+50)/100)))+(rows.map(r=>finLine(member(r.memberId)+" · "+r.className,euroCents(r.cents))).join("")||'<p>Назначьте ответственного исполнителя.</p>')+(ms?'<h3>Merit · '+(f.settled?"разблокировано":"заморожено")+'</h3>'+finLine("Эмиссия Shard",meritFmt(ms.total))+finLine("Участники · 80%",meritFmt(ms.work))+ms.workRows.map(x=>finLine(member(x.memberId),meritFmt(x.merit))).join("")+finLine("Организатор · 10% · "+(ms.organizerId?member(ms.organizerId):"не назначен"),meritFmt(ms.organize))+finLine("Создатель Case · 5% · "+member(f.ownerId),meritFmt(ms.caseReward))+finLine("NVTSK · 5%",meritFmt(ms.platform)):"")+(edit?'<div class="nv104-actions">'+button("Распределить доли","new-finance-shares",sh.id)+button("Изменить бюджет","new-finance-shard-budget",sh.id)+button("Отменить Shard","finance-shard-cancel",sh.id)+'</div>':"")+'<p class="nv103-muted">Деньги полностью распределяются между участниками. Merit — отдельные единицы; повторной эмиссии нет.</p>')}
+function finReservePanel(){let minted=0,locked=0,released=0,platform=0,platformLocked=0,unassigned=0,legacyReserve=0,legacy=0,turnover=0;for(const c of state.cases){const f=NVModel.financialCase(state,c.id);if(f.policy==="free-v105"){minted+=f.meritMinted;locked+=f.meritLocked;released+=f.meritReleased;platform+=f.meritPlatform;platformLocked+=f.meritPlatformLocked;unassigned+=f.unassignedMerit;if(f.settled)turnover+=f.budget}else{legacy+=f.meritMinted;legacyReserve+=f.reserve}}return lobbySection("MERIT · бесплатная экономика","",finLine("Подтверждённый оборот",euroCents(turnover))+finLine("Выпущено Merit",meritFmt(minted))+finLine("Заморожено",meritFmt(locked))+finLine("Разблокировано",meritFmt(released))+finLine("Участники · разблокировано",meritFmt(released-platform))+finLine("NVTSK · фонд Merit",meritFmt(platform))+finLine("NVTSK · заморожено",meritFmt(platformLocked))+finLine("Не назначено · в составе замороженных",meritFmt(unassigned))+finLine("Денежные комиссии","0,00 €")+'<p class="nv103-muted">Фонд Merit — внутренние единицы, не денежная прибыль. Рекламный доход и денежное обеспечение будут отдельным модулем. Обмен на евро не подключён.</p>'+(legacy||legacyReserve?'<h3>Исторические расчёты v104</h3>'+finLine("Историческая эмиссия",meritFmt(legacy))+finLine("Исторический расчётный резерв",euroCents(legacyReserve)):""))}
 function finAmountInput(label,value="",min="0.01"){return '<label>'+esc(label)+'<input name="amount" type="number" min="'+min+'" max="1000000000000" step="0.01" value="'+esc(value)+'" required inputmode="decimal"></label>'}
 function finParse(value,allowZero=false){const s=String(value??"").trim();if(!/^\d+(?:\.\d{1,2})?$/.test(s))throw Error("Введите сумму с точностью до центов");const [w,f=""]=s.split("."),n=Number(w)*100+Number(f.padEnd(2,"0"));if(!Number.isSafeInteger(n)||n<0||(!allowZero&&n===0))throw Error("Проверьте сумму");return n}
 function finForm(kind,id,memberId){const sh=state.shards.find(s=>s.id===id),c=state.cases.find(x=>x.id===id),f=NVModel.financialCase(state,sh?sh.caseId:id);if(!finOwner(f))throw Error("Действие доступно владельцу Case");
@@ -963,6 +1162,25 @@ function pulseSummary() {
     '<div class="pulse-body"><div class="pulse-ring" aria-hidden="true" style="--accepted:'+accepted+'%;--review:'+(accepted+review)+'%"><div><b>'+total+'</b><small>Shard</small></div></div>'+
     '<dl>'+rows.map(([key,label])=>'<div><dt><i class="'+key+'"></i>'+label+'</dt><dd>'+counts[key]+'</dd></div>').join("")+'</dl></div></section>';
 }
+function homeDeck(hero,map,taskRows){
+  const walk='<div class="home-switch" role="group" aria-label="Разделы главной">'+
+    ["Профиль","Карта","Grid","Задачи"].map((name,i)=>'<button data-home-section="'+i+'" aria-pressed="'+(i===0)+'">'+name+'</button>').join("")+'</div>';
+  const grid=lobbySection("Grid",lobbyLink("grid","Лента"),lobbyLink("messenger","Предложения и переговоры"));
+  const timeline=lobbySection("Ход работ",lobbyLink("tasks","Все задачи"),taskRows||'<p class="empty">Открытых задач пока нет.</p>');
+  return '<details class="messenger-drawer"><summary>Сообщения</summary>'+marketPanel()+'</details>'+walk+
+    '<div class="home-deck" aria-label="Главная">'+[hero,map,grid,timeline].map(s=>'<div class="home-slide">'+s+'</div>').join("")+'</div>';
+}
+document.addEventListener("click",event=>{
+  if(event.target.closest(".field-dock button"))for(const item of document.querySelectorAll(".field-dock details[open]"))item.open=false;
+  const b=event.target.closest("[data-home-section]");if(!b)return;
+  const deck=document.querySelector(".home-deck"),index=Number(b.dataset.homeSection);
+  deck.scrollTo({left:deck.clientWidth*index,behavior:"instant"});
+});
+document.addEventListener("scroll",event=>{
+  const deck=event.target;if(!deck.classList?.contains("home-deck")||!deck.clientWidth)return;
+  const current=Math.round(deck.scrollLeft/deck.clientWidth);
+  for(const b of document.querySelectorAll("[data-home-section]"))b.setAttribute("aria-pressed",String(Number(b.dataset.homeSection)===current));
+},true);
 function personalLobby() {
   const c=actor(), st=communityStats(c), groups=state.teams.filter(t=>t.memberIds.includes(c.id));
   const ownShards=state.shards.filter(s=>NVModel.sharesFor(s).some(x=>x.memberId===c.id)||s.assignee===c.id||groups.some(t=>t.id===s.teamId));
@@ -971,9 +1189,9 @@ function personalLobby() {
   const openTasks=state.tasks.filter(t=>t.status!=="done"&&(t.assignee===c.id||(t.assignee===null&&ownShards.some(s=>s.id===t.shardId))));
   const merit=NVModel.meritPassport(state,c.id).totals.released/100, t=cashTotals(ownCash());
   const hero='<section class="command-hero"><div class="command-photo"></div><div class="command-surface"><div class="command-signals">'+
-    '<button class="coin-link" data-route="merit"><span class="merit-coin" aria-hidden="true"><img src="art/nvtsk-approved.webp" alt=""></span><span><small>Merit Passport</small><b>'+money(merit)+' M</b></span></button>'+
-    '<div class="reputation"><div><span>Репутация</span><b>'+st.xp+' XP</b></div><progress max="100" value="'+st.percent+'" aria-label="Прогресс репутации"></progress><small>'+esc(st.level)+'</small></div></div>'+
-    '<div class="command-title"><h1>Центр</h1><p>'+esc(c.name)+(c.headline?' <i>·</i> '+esc(c.headline):'')+'</p></div></div></section>';
+    '<button class="coin-link" data-route="merit"><span class="merit-coin" aria-hidden="true"><img src="art/nvtsk-approved.webp" alt=""></span><span><small>Merit</small><b>'+money(merit)+' M</b></span></button>'+
+    '<a class="profile-skill-link" href="#skills">Навыки и часы</a></div>'+
+    '<div class="command-title"><h1>Моя работа</h1><p>'+esc(c.name)+(c.headline?' <i>·</i> '+esc(c.headline):'')+'</p></div></div></section>';
   const quick=(attributes,symbol,label,primary=false)=>'<button class="quick-action'+(primary?' primary':'')+'" '+attributes+'>'+icon(symbol)+'<span>'+label+'</span></button>';
   const photoCase=active.find(p=>ownsCase(p.id))||myCases.find(p=>ownsCase(p.id));
   const actions='<div class="command-actions" aria-label="Быстрые действия">'+quick('data-action="new-case"',"layers","Новый Case",true)+
@@ -983,8 +1201,8 @@ function personalLobby() {
   const projectRows=active.slice(0,4).map(p=>lobbyRow("case/"+p.id,p.title,p.address||p.city,money(p.price)+" €",pct(p.id))).join("");
   const taskRows=openTasks.slice(0,4).map(task=>{const sh=state.shards.find(s=>s.id===task.shardId);return lobbyRow("shard/"+sh.id,task.title,sh.title,task.status==="doing"?"В работе":"Ожидает")}).join("");
   const personal='<dl class="profile-facts">'+[["Специализация",c.headline],["Команда",groups.map(g=>g.name).join(", ")],["Навыки",(c.skills||[]).join(" · ")],["Регион",c.location]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v||"Не указано")+'</dd></div>').join("")+'</dl>'+
-    (c.bio?'<p>'+esc(c.bio)+'</p>':'')+'<div class="command-badges">'+alphaLabel(c)+st.badges.map(x=>'<span>'+esc(x[1])+'</span>').join("")+'</div>'+lobbyLink("member/"+c.id,"Полный профиль ↗");
-  return '<div class="command">'+hero+actions+'<div class="command-board">'+caseMiniMap()+pulseSummary()+
+    (c.bio?'<p>'+esc(c.bio)+'</p>':'')+'<div class="command-badges">'+alphaLabel(c)+'</div>'+lobbyLink("member/"+c.id,"Полный профиль ↗");
+  return '<div class="command">'+homeDeck(hero,caseMiniMap(),taskRows)+actions+'<div class="command-board">'+pulseSummary()+
     '<div class="command-projects">'+lobbySection("Активные проекты <span>"+active.length+"</span>",lobbyLink("projects","Все проекты ↗"),projectRows||'<p class="empty">У вас пока нет активных объектов.</p>')+'</div>'+
     '<div class="command-tasks">'+lobbySection("Мои задачи <span>"+openTasks.length+"</span>",lobbyLink("tasks","Все задачи ↗"),taskRows||'<p class="empty">Открытых личных задач сейчас нет.</p>')+'</div></div>'+
     '<div class="command-details">'+lobbySection("Активность в Grid",lobbyLink("grid","Открыть Grid ↗"),communityWorkFeed(acceptedWorkEvents(c.id).slice(0,3))||'<p class="empty">Здесь появятся принятые работы.</p>')+
@@ -998,7 +1216,7 @@ function financeWorkspace(){
  const rows=state.cases.map(c=>'<button class="ref66-finance-row" data-route="case/'+esc(c.id)+'"><span><strong>'+esc(c.title)+'</strong><small>'+esc(c.city||"")+'</small></span><strong>'+money(c.price)+' €</strong><span class="ref66-finance-unknown">Оплата не подтверждена</span></button>').join("");
  return '<div class="ref66-section">'+heading("Финансы · "+APP_BRAND.workspace)+'<div class="ref66-section-tabs"><button data-route="finance">Обзор</button><button data-route="merit">Merit</button><button data-route="analytics">Аналитика</button></div><div class="ref66-finance-cards"><article class="panel"><small>Стоимость Case</small><h2>'+money(sum)+' €</h2></article><article class="panel"><small>Подтверждённые поступления</small><h2>Нет данных</h2></article><article class="panel"><small>Доступно к выплате</small><h2>Не определено</h2></article></div><section class="panel"><h2>Case и расчёты</h2><p class="ref66-finance-warning">Это бюджеты проектов, а не оплаченные счета. Реестр Rechnung, фактические Zahlungseingang и выплаты пока не реализованы. Выплата исполнителю допускается только после полной оплаты Case заказчиком.</p>'+rows+'</section></div>';
 }
-function meritWorkspace(){const cap=NVModel.rentalCapital(state),work=state.cases.map(c=>NVModel.financialCase(state,c.id)).filter(f=>f.policy==="free-v105"),released=work.reduce((n,f)=>n+f.meritReleased,0)+cap.merit;return '<div class="nv103-lobby">'+heading("Merit · "+(lab?"ALPHA LAB":activeWorkspace().name))+meritPassportPanel(state.actor,true)+finReservePanel()+lobbySection("Merit Capital · RENTAL",lobbyLink("grid","Grid →"),finLine("Эмиссия RENTAL",meritFmt(cap.merit))+finLine("Единая разблокированная эмиссия WORK + RENTAL",meritFmt(released))+finLine("Фонд из аренд · расчёт",euroCents(cap.fund))+finLine("Доход платформы",euroCents(cap.platformIncome))+finLine("Платформа · RENTAL",meritFmt(cap.platformMerit))+finLine("Условное обеспечение на M",released?(cap.fund/released).toFixed(5)+" €":"—")+'<p class="hint">Отношение расчётного фонда к разблокированным единицам нового формата, без замороженных и исторических Merit. Не рыночная цена.</p>')+'</div>'}
+function meritWorkspace(){const cap=NVModel.rentalCapital(state),work=state.cases.map(c=>NVModel.financialCase(state,c.id)).filter(f=>f.policy==="free-v105"),released=work.reduce((n,f)=>n+f.meritReleased,0)+cap.merit;return '<div class="nv103-lobby">'+heading("Merit · "+(lab?"ALPHA LAB":activeWorkspace().name))+skillPanel()+meritPassportPanel(state.actor,true)+finReservePanel()+lobbySection("Merit Capital · RENTAL",lobbyLink("grid","Grid →"),finLine("Эмиссия RENTAL",meritFmt(cap.merit))+finLine("Единая разблокированная эмиссия WORK + RENTAL",meritFmt(released))+finLine("Фонд из аренд · расчёт",euroCents(cap.fund))+finLine("Доход платформы",euroCents(cap.platformIncome))+finLine("Платформа · RENTAL",meritFmt(cap.platformMerit))+finLine("Условное обеспечение на M",released?(cap.fund/released).toFixed(5)+" €":"—")+'<p class="hint">Отношение расчётного фонда к разблокированным единицам нового формата, без замороженных и исторических Merit. Не рыночная цена.</p>')+'</div>'}
 function analyticsWorkspace(){
  const done=state.shards.filter(x=>x.status==="accepted").length,waiting=state.shards.filter(x=>x.status==="submitted").length;
  return '<div class="ref66-section">'+heading("Аналитика · "+(lab ? actor().company || "ALPHA LAB" : activeWorkspace().name))+'<div class="ref66-finance-cards"><article class="panel"><small>Case</small><h2>'+state.cases.length+'</h2></article><article class="panel"><small>Shard принято</small><h2>'+done+'</h2></article><article class="panel"><small>Ожидают приёмки</small><h2>'+waiting+'</h2></article></div><section class="panel"><h2>Проекты и прогресс</h2>'+state.cases.map(c=>'<button class="ref66-finance-row" data-route="case/'+esc(c.id)+'"><span>'+esc(c.title)+'</span><strong>'+pct(c.id)+'%</strong></button>').join("")+'</section></div>';
@@ -1051,7 +1269,7 @@ function caseRentalPanel(id){const rs=(state.rentals||[]).filter(r=>r.caseId===i
 function rentalNetwork(tab){const ps=state.rentalPartners||[],ls=state.rentalListings||[],rs=(state.rentals||[]).filter(r=>managesRental(r.partnerId)||r.renterId===state.actor||r.brokerId===state.actor),cap=NVModel.rentalCapital(state);if(tab==="partners")return '<div class="nr106-intro"><h2>Коммерческие партнёры</h2><p>Профили проката и поставщиков оборудования.</p>'+rentalProfileAction()+(lead()?button("＋ Внешний партнёр","new-rental-partner","external"):"")+'</div>'+ps.map(rentalPartnerCard).join("")+(ps.length?"":'<p class="nt99-empty">Добавьте первого реального партнёра.</p>');if(tab==="rental")return '<div class="nr106-intro"><h2>Rental</h2><p>Авто, прицепы, подъёмники, леса, инструмент. Комиссия 10% уже включена в цену.</p>'+(ps.some(p=>managesRental(p.id))?button("＋ Предложение аренды","new-rental-listing"):rentalProfileAction())+'</div>'+NVModel.rentalKinds.map(k=>{const items=ls.filter(l=>l.kind===k);return items.length?'<h3>'+esc(k)+'</h3>'+items.map(rentalListing).join(""):""}).join("")+(ls.length?"":'<p class="nt99-empty">Каталог пуст. Добавьте партнёра и его оборудование.</p>');return lobbySection("RENTAL · расчёты","",finLine("Оборот закрытых сделок",euroCents(cap.turnover))+finLine("Merit · RENTAL",meritFmt(cap.merit))+finLine("Расчётный денежный фонд",euroCents(cap.fund))+finLine("Доход NVTSK",euroCents(cap.platformIncome))+'<p class="hint">Локальный учёт; договор, наличие оборудования и реальная оплата подтверждаются вне приложения.</p>')+(rs.slice().reverse().map(rentalDeal).join("")||'<p class="nt99-empty">Нет заявок на аренду.</p>')}
 function rentalForm(kind,id){const ps=state.rentalPartners||[],ls=state.rentalListings||[],r=(state.rentals||[]).find(x=>x.id===id);
 if(kind==="rental-partner")return (id==="external"&&lead()?'<input type="hidden" name="external" value="yes"><p>Внешний контрагент без аккаунта.</p>':'<p>Направление аренды привязывается к вашему существующему профилю.</p>')+input("name","Название партнёра")+input("region","Город / регион")+'<label>Контакт<input name="contact" maxlength="240"></label><label>Описание<textarea name="notes" maxlength="1500"></textarea></label>';
-if(kind==="rental-listing"){const own=ps.filter(p=>managesRental(p.id));if(!own.length)throw Error("Создайте своё направление аренды");return select("partnerId","Партнёр",own.map(p=>[p.id,p.name]),id)+input("title","Название оборудования")+select("kind","Категория",pairs(NVModel.rentalKinds))+finAmountInput("Цена за сутки, € · комиссия включена")+'<label>Условия<textarea name="notes" maxlength="1500"></textarea></label>'}
+if(kind==="rental-listing"){const own=ps.filter(p=>managesRental(p.id));if(!own.length)throw Error("Создайте своё направление аренды");return select("partnerId","Партнёр",own.map(p=>[p.id,p.name]),id)+input("title","Название оборудования")+select("kind","Категория",pairs(NVModel.rentalKinds))+select("assetId","Единица из Garage",state.garage.map(i=>[i.id,i.title]))+finAmountInput("Согласованная цена за сутки, €")+'<label>Условия<textarea name="notes" maxlength="1500"></textarea></label>'}
 if(kind==="rental-request"){const l=ls.find(x=>x.id===id);if(!l)throw Error("Предложение не найдено");return '<p>'+esc(l.title)+' · '+euroCents(l.dailyCents)+' / сутки</p><label>С даты<input name="start" type="date" value="'+localDay()+'" required></label><label>По дату включительно<input name="end" type="date" value="'+localDay()+'" required></label><label>Связанный Case<select name="caseId"><option value="">Без Case</option>'+options(state.cases.map(c=>[c.id,c.title]),networkContext())+'</select></label><label>Посредник<select name="brokerId"><option value="">Без посредника</option>'+options(state.crew.filter(c=>c.id!==state.actor&&c.id!==NVModel.rentalProvider(state,l.partnerId)).map(c=>[c.id,c.name]))+'</select></label><p class="hint">Заявка локальная, не бронирование у поставщика. Срок считается по календарным дням включительно.</p>'}
 if(kind==="rental-settle"){if(!r||r.status!=="returned")throw Error("Сначала подтвердите возврат");const q=NVModel.rentalQuote(r);return finAmountInput("Фактически оплачено, €",q.gross/100)+finAmountInput("Прямые расходы из комиссии, €",0,"0").replace('name="amount"','name="cost"')+'<label>Дата расчёта<input name="date" type="date" value="'+localDay()+'" required></label>'+input("ref","Уникальная ссылка на оплату")+'<p>Суммы без НДС; подтвердите фактическую оплату. Фонд и Merit начисляются один раз.</p>'}throw Error("Неизвестная форма Rental")}
 
@@ -1300,7 +1518,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-netw
  }const d=networkData(),p=d.posts.find(x=>x.id===id);if(action==="like"&&p){p.likes=p.likes||[];p.likes=p.likes.includes(state.actor)?p.likes.filter(x=>x!==state.actor):[...p.likes,state.actor];await networkSave(d)}else if(action==="delete"&&p&&p.author===state.actor){if(d.deals.some(x=>x.postId===id))throw Error("Публикация связана со сделкой");if(!confirm("Удалить публикацию?"))return;d.posts=d.posts.filter(x=>x.id!==id);await networkSave(d);/* Media bytes retained for local undo/history. */}else if(action==="draft"&&p&&["offer","available"].includes(p.kind)){if(!d.deals.some(x=>x.postId===id)){d.deals.push({id:crypto.randomUUID(),postId:id,title:p.title,region:p.region,budget:p.budget,terms:p.text,caseId:null});await networkSave(d)}openGrid("deals",{deal:d.deals.find(x=>x.postId===id).id});return}else if(action==="case"){const deal=d.deals.find(x=>x.id===id);if(!deal)return;if(deal.caseId){location.hash="case/"+deal.caseId;return}if(!confirm("Создать Case из сделки? Данные будут связаны в одном реестре."))return;b.disabled=true;try{if(await change(()=>apply(state,"network-case",{dealId:id})))location.hash="case/network-"+id}finally{b.disabled=false}return}else return;render()}catch(err){alert(err.message)}});
 document.addEventListener("submit",async e=>{const form=e.target;if(form.id!=="nt99-post-form"&&!form.matches(".nt99-comment,.nt99-dealform"))return;e.preventDefault();if(!account())return;const btn=form.querySelector('button[type="submit"]');btn.disabled=true;let mediaId=null;try{const p=Object.fromEntries(new FormData(form)),d=networkData();if(form.id==="nt99-post-form"){const kind=p.kind,text=String(p.text||"").trim(),file=form.elements.media.files[0],market=["offer","available"].includes(kind),budget=Number(p.budget);if(!Object.hasOwn(networkKinds,kind)||!text||text.length>1200)throw Error("Заполните описание");if(market&&(!p.title.trim()||!p.region.trim()||!p.budget||!Number.isFinite(budget)||budget<0||budget>1e12))throw Error("Укажите название, регион и бюджет");const id=crypto.randomUUID();let mediaKind=null;if(file){if(file.size>30000000||!["image/jpeg","image/png","image/webp","video/mp4","video/webm","video/quicktime"].includes(file.type))throw Error("Допустимы фото и видео до 30 МБ");mediaKind=file.type.startsWith("video/")?"video":"image";if(kind==="video"&&mediaKind!=="video")throw Error("Выберите видео");await networkMedia("put",id,file);mediaId=id}else if(kind==="video")throw Error("Выберите видео");const current=networkData();current.posts.push({id,kind,text,author:state.actor,created:new Date().toISOString(),caseId:state.cases.some(c=>c.id===p.caseId)?p.caseId:null,likes:[],comments:[],mediaKind,...(market?{title:p.title.trim(),region:p.region.trim(),budget}:{})});await networkSave(current);mediaId=null;openGrid(kind==="video"?"video":market?"market":"all");return}else if(form.matches(".nt99-comment")){const post=d.posts.find(x=>x.id===form.dataset.id),text=String(p.text||"").trim();if(!post||!text||text.length>500)throw Error("Введите комментарий");post.comments=post.comments||[];post.comments.push({id:crypto.randomUUID(),author:state.actor,text});await networkSave(d)}else{const deal=d.deals.find(x=>x.id===form.dataset.id),terms=String(p.terms||"").trim(),budget=Number(p.budget);if(!deal||deal.caseId||!terms||terms.length>4000||!Number.isFinite(budget)||budget<0||budget>1e12)throw Error("Проверьте условия и бюджет");deal.terms=terms;deal.budget=budget;await networkSave(d);const status=$("#grid-save-status");if(status)status.textContent="Условия сохранены на устройстве."}}catch(err){if(mediaId)await networkMedia("delete",mediaId).catch(()=>{});const el=$("#nt99-error");if(form.id==="nt99-post-form"&&el)el.textContent=err.message;else alert(err.message);btn.disabled=false}});
 
-const pages={"map-projects":()=>workspaceMap()+lobbyLink("dashboard","← В центр"),start:()=>heading("Открыть свою компанию")+'<section class="panel"><p>Сейчас открыто пространство «'+esc(activeWorkspace().name)+'». Для приглашения создаётся отдельный локальный аккаунт.</p><button data-auth-logout>Выйти и открыть приглашение</button><button data-route="dashboard">К рабочему пространству</button></section>',"alpha-lab":alphaLabPage,company:companyProfile,finance:personalFinance,merit:meritWorkspace,analytics:analyticsWorkspace,dashboard:personalLobby,projects,garage,tasks,settings,pulse,lager:()=>garage("material"),fuhrpark:()=>garage("fuhrpark")};
+const pages={skills:skillPanel,messenger:marketPanel,"map-projects":()=>workspaceMap()+lobbyLink("dashboard","← В центр"),start:()=>heading("Открыть свою компанию")+'<section class="panel"><p>Сейчас открыто пространство «'+esc(activeWorkspace().name)+'». Для приглашения создаётся отдельный локальный аккаунт.</p><button data-auth-logout>Выйти и открыть приглашение</button><button data-route="dashboard">К рабочему пространству</button></section>',"alpha-lab":alphaLabPage,company:companyProfile,finance:personalFinance,merit:meritWorkspace,analytics:analyticsWorkspace,dashboard:personalLobby,projects,garage,tasks,settings,pulse,lager:()=>garage("material"),fuhrpark:()=>garage("fuhrpark")};
 function alphaLabPage(){
  if(!lab)return heading("Nvtsk System")+lobbySection("ALPHA LAB · Изолированная среда","",'<p>Тестовые участники, проекты и финансы хранятся отдельно от рабочего аккаунта.</p>'+button("Запустить лабораторию","sandbox"));
  const report=state.labReport||{operations:0,checks:[],groups:[]},fs=state.cases.map(c=>NVModel.financialCase(state,c.id));
@@ -1312,9 +1530,9 @@ function render(){
  const [mapPath,siteId]=location.hash.slice(1).split("/");
  const publicRegion=NVTrainingMaps.forRoute(mapPath);
  const region=publicRegion || (mapPath==="map-enter" && NVTrainingMaps.forSite(siteId));
- if(publicRegion && (!account() || window.parent!==window)){
-   document.body.classList.toggle("embedded-atlas",window.parent!==window);stopGoogleResize();document.body.classList.remove("nv90-auth");$("#nav").hidden=true;$(".top").hidden=true;
-   $("#app").innerHTML='<div class="region-public"><header class="region-brand"><a href="./"><img src="art/nvtsk-approved.webp" width="31" height="28" alt="">Nvtsk System</a><a href="#register">Регистрация</a></header>'+trainingMap(publicRegion,siteId)+'</div>';return;
+ if(publicRegion && (!account() || cloudAtlas)){
+   document.body.classList.toggle("embedded-atlas",cloudAtlas);stopGoogleResize();document.body.classList.remove("nv90-auth");$("#nav").hidden=true;$(".top").hidden=true;
+   $("#app").innerHTML='<div class="region-public"><header class="region-brand"><a href="./cloud.html"><img src="art/nvtsk-approved.webp" width="34" height="30" alt="">NVTSK SYSTEM</a><a href="./cloud.html">Вход и регистрация</a></header>'+trainingMap(publicRegion,siteId)+'</div>';return;
  }
  if(!account()){
    const register=location.hash==="#register" || (location.hash!=="#login" && accounts().length===0);
@@ -1365,7 +1583,7 @@ function edit(kind,id,memberId){
  if(kind==="case"||kind==="electrical")fields+='<label>Адрес объекта<input name="address" maxlength="300" required placeholder="Straße, Hausnummer, PLZ, Ort"></label>'+input("price","Бюджет, €","number")+counterpartySelector(kind==="case"?id:null);
  if(kind==="electrical")fields+='<p>Этапы: разметка и штробы; кабельные трассы; подрозетники, розетки и освещение; сборка щита; измерения и приёмка. Подключение и ввод в эксплуатацию — только уполномоченным электроспециалистом (Elektrofachkraft).</p>';
  if(kind==="shard"&&!id){const owned=state.cases.filter(c=>ownsCase(c.id)&&finPlanEditable(NVModel.financialCase(state,c.id)));if(!owned.length)return alert("Сначала создайте собственный Case или верните план в редактирование");fields+=select("caseId","Case",owned.map(c=>[c.id,c.title+" · "+(c.address||c.city||"")]))}
- if(kind==="shard")fields+=select("kind","Этап",pairs(["Projektierung","DC","AC","Anmeldung","Elektro · Rohbau","Elektro · Kabel","Elektro · Installation","Elektro · Verteiler","Elektro · Prüfung","Другое"]))+input("price","Бюджет Shard, €","number");
+ if(kind==="shard")fields+=select("skill","Навык",Object.entries(NVModel.work.skills))+'<label>Плановый объём<input name="volume" type="number" min="1" step="1"></label>'+select("unit","Единица",pairs(["шт.","м","м²"]))+select("kind","Этап",pairs(["Projektierung","DC","AC","Anmeldung","Elektro · Rohbau","Elektro · Kabel","Elektro · Installation","Elektro · Verteiler","Elektro · Prüfung","Другое"]))+input("price","Бюджет Shard, €","number");
  if(kind==="shard"||kind==="assign")fields+=select("assignee","Исполнитель",teamOptions(),s?.assignee||state.crew.find(c=>c.role===roles[1])?.id);
   if(kind==="task")fields+='<p class="hint">Task входит в выбранный Shard. Бюджет и Merit не изменяются.</p><label>Исполнитель<select name="assignee"><option value="">Исполнитель Shard</option>'+options(teamOptions())+'</select></label><label>Описание<textarea name="notes" maxlength="2000" rows="3" placeholder="Что нужно сделать и как проверить результат"></textarea></label>';
  if(kind==="material")fields+=`<label>Артикул / Artikelnummer<input required name="sku" maxlength="80" placeholder="2004260"></label><label>Производитель<input name="brand" maxlength="100" placeholder="K2 Systems / novotegra"></label>`;
@@ -1468,7 +1686,7 @@ document.addEventListener("click",async e=>{
  if(a==="cash-void"){if(confirm("Аннулировать запись? Она останется в истории, но не будет учитываться в итогах."))await change(()=>apply(state,"cash-void",{id}));return}
  if(a==="prepare-map"){
    const target=b.dataset.trainingCase;
-   if(lab && NVTrainingMaps.forSite(target) && await change(()=>NVTrainingMaps.addCases(state)))location.hash="case/"+target;
+   if(lab && NVTrainingMaps.forSite(target) && await change(()=>NVTrainingMaps.addCases(state,target)))location.hash="case/"+target;
    return;
  }
  if(a==="lab-reset"){if(!lab||!confirm("Сбросить только тестовые данные ALPHA LAB?"))return;try{const data=NVTrainingMaps.addCases(NVModel.alphaLab());const record=JSON.stringify({format:1,data,history:[]});await projectWrite(KEY,raw,record);raw=record;state=data;history=[];damaged=false;render()}catch(err){alert(err.message)}return}
@@ -1476,8 +1694,8 @@ document.addEventListener("click",async e=>{
    try{
      if(!lab){const key=workspaceKey(activeWorkspace().id)+"_alpha_lab_v1";const prior=await projectLoad(key);const target=b.dataset.trainingCase;
        const targetRegion=NVTrainingMaps.forSite(target);
-       if(prior===null){const data=NVTrainingMaps.addCases(NVModel.alphaLab());await projectWrite(key,null,JSON.stringify({format:1,data,history:[]}))}
-       else if(targetRegion){const record=JSON.parse(prior);const source=record.format===1?record.data:record;const updated=NVTrainingMaps.addCases(source);if(updated!==source)await projectWrite(key,prior,JSON.stringify(record.format===1?{...record,data:updated}:{format:1,data:updated,history:[]}))}
+       if(prior===null){const data=NVTrainingMaps.addCases(NVModel.alphaLab(),target);await projectWrite(key,null,JSON.stringify({format:1,data,history:[]}))}
+       else if(targetRegion){const record=JSON.parse(prior);const source=record.format===1?record.data:record;const updated=NVTrainingMaps.addCases(source,target);if(updated!==source){const base=record.format===1?record:{format:1,data:source,history:[]};const cmd={commandId:"demo-"+target,actorId:source.actor,type:"demo.case",payload:{id:target},expectedRevision:base.audit?.events.length||0};await projectWrite(key,prior,JSON.stringify(NVTSKEvents.prepare(base,cmd,()=>updated)));}}
        sessionStorage.setItem(BASE+"_mode","alpha");location.hash=targetRegion?"case/"+target:b.hasAttribute("data-grid-demo")?"grid/demo":"alpha-lab"}
      else {sessionStorage.removeItem(BASE+"_mode");location.hash="dashboard"}
      location.reload();
@@ -1502,7 +1720,7 @@ document.addEventListener("click",async e=>{
  if(a==="team-edit"){edit("team-update",id);return}
  if(a==="assign-team"){edit("assign-team",id);return}
  if(a.startsWith("new-")||a==="assign"||a==="move"){edit(a.replace("new-",""),id,b.dataset.member);return}
- if(["accept","submit","revise"].includes(a))await change(()=>apply(state,a,{shardId:id}));
+ if(["accept","submit","revise"].includes(a))await dispatch(a,{shardId:id},a==="accept"?"accept-"+id:crypto.randomUUID());
   if(a==="task-next"){const t=state.tasks.find(t=>t.id===id);if(t)await change(()=>apply(state,"task-status",{taskId:id,status:t.status==="todo"?"doing":t.status==="doing"?"done":"todo"}));}
  if(a==="undo"&&lead()&&history.length&&confirm("Вернуть предыдущий снимок данных?"))await change(()=>history.at(-1),true);
  if(a==="export"){
@@ -1540,7 +1758,7 @@ $("#editor").onsubmit=async e=>{
    p.list={"pv-zone":"zones","pv-string":"strings","pv-cut":"cuts","pv-material":"materials","pv-document":"documents"}[kind];
  }
  if(kind==="team"||kind==="team-update"){
-   p.memberIds=new FormData(e.target).getAll("memberIds");
+   p.memberIds=new FormData(e.target).getAll("memberIds");if(kind==="team"){p.consent=true;p.captainId=state.actor;}
    if(kind==="team-update")p.teamId=id;
  }
  if(kind==="assign-team")p.shardId=id;
@@ -1558,7 +1776,7 @@ $("#editor").onsubmit=async e=>{
  if(kind==="case"||kind==="electrical"){p.address=String(p.address||"").trim();if(!p.address)throw Error("Укажите адрес объекта");const segments=p.address.split(",").map(x=>x.trim()).filter(Boolean);p.city=(segments[segments.length-1]||p.address).replace(/^\d{4,5}\s+/,"").slice(0,120);}
 
  for(const k of ["price","qty"])if(k in p)p[k]=Number(p[k]);
- p.id=crypto.randomUUID();if(kind==="link-counterparty")p.caseId=id;if(kind==="shard")p.caseId=id||p.caseId;if(kind==="task")p.shardId=id;if(kind==="assign")p.shardId=id;if(kind==="move"){p.itemId=id;if(p.type==="receive"||p.type==="writeoff")p.shardId=null;}
+ p.id=crypto.randomUUID();if(kind==="link-counterparty")p.caseId=id;if(kind==="shard"){p.caseId=id||p.caseId;p.negotiated=!!p.assignee&&p.assignee!==state.actor;}if(kind==="task")p.shardId=id;if(kind==="assign")p.shardId=id;if(kind==="move"){p.itemId=id;if(p.type==="receive"||p.type==="writeoff")p.shardId=null;}
  const submit=e.target.querySelector('[type="submit"]');submit.disabled=true;
  try{
    if(kind==="profile"&&avatarFile){

@@ -13,6 +13,7 @@ test("each region has four distinct Case links on its own basemap", () => {
   for (const region of regions) {
     assert.equal(forRoute(region.route), region);
     assert.equal(region.sites.length, 4);
+    for (const trade of ["pv","electric"]) assert.equal(region.sites.filter(site=>site.trade===trade).length,2);
     for (const site of region.sites) {
       assert.equal(forSite(site.id), region);
       const {x, y} = position(region, site);
@@ -36,11 +37,16 @@ test("adding PV sites preserves existing ALPHA records, the actor and later edit
   for (const site of forRoute("map-bodensee").sites) {
     const record = next.cases.find(c => c.id === site.id);
     assert.equal(record.city, site.place);
-    assert.equal(record.pvPlan.declaredModules, site.modules);
-    assert.equal(record.pvPlan.roofType, site.roof);
+    if (site.trade==="pv") {
+      assert.equal(record.pvPlan.declaredModules, site.modules);
+      assert.equal(record.pvPlan.roofType, site.roof);
+    } else assert.equal(record.pvPlan,undefined);
     assert.equal(record.price, 0);
   }
   NVModel.validate(next);
   assert.strictEqual(addCases(next), next);
+  const legacy=addCases(next,"pv-lab-radolfzell");
+  assert.equal(legacy.cases.find(c=>c.id==="pv-lab-radolfzell").pvPlan.declaredModules,12);
+  assert.strictEqual(addCases(legacy,"pv-lab-radolfzell"),legacy);
   assert.throws(() => addCases({...old, labSeed:undefined}), /ALPHA LAB/);
 });
