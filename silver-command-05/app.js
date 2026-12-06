@@ -751,7 +751,7 @@ function skillPanel(){
     '<details><summary>Мои условия</summary>'+workForm("work-profile",me.id,
       '<label>Моя ставка, €/ч<input name="amount" type="number" min="0" step=".01" value="'+(me.rateCents===undefined?"":me.rateCents/100)+'"></label>'+
       select("availability","Доступность",Object.entries(availability),me.availability||"agreement"),"Сохранить")+'</details>':"";
-  return lobbySection("Skill Grid","",'<div class="skill-scopes">'+perspectives+'</div>'+chart+finLine("Подтверждено",hours+" ч · "+meritFmt(total))+rows+card);
+  return lobbySection("Skill Grid","",'<div class="skill-scopes">'+perspectives+'</div>'+card+chart+finLine("Подтверждено",hours+" ч · "+meritFmt(total))+rows);
 }
 function marketPanel(){
   const listings=NVModel.work.market(state),threads=(state.network?.threads||[]).filter(t=>[t.author,t.other].includes(state.actor));
@@ -1229,7 +1229,7 @@ function personalLobby() {
   const taskRows=openTasks.slice(0,4).map(task=>{const sh=state.shards.find(s=>s.id===task.shardId);return lobbyRow("shard/"+sh.id,task.title,sh.title,task.status==="doing"?"В работе":"Ожидает")}).join("");
   const personal='<dl class="profile-facts">'+[["Специализация",c.headline],["Команда",groups.map(g=>g.name).join(", ")],["Навыки",(c.skills||[]).join(" · ")],["Регион",c.location]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v||"Не указано")+'</dd></div>').join("")+'</dl>'+
     (c.bio?'<p>'+esc(c.bio)+'</p>':'')+'<div class="command-badges">'+alphaLabel(c)+'</div>'+lobbyLink("member/"+c.id,"Полный профиль ↗");
-  return '<div class="command">'+homeDeck(hero+'<div class="home-profile-core">'+finLine("Регион",c.location||"Не указан")+skillPanel()+'</div>',caseMiniMap(),taskRows)+actions+'<div class="command-board">'+pulseSummary()+
+  return '<div class="command">'+homeDeck(hero+'<div class="home-profile-core">'+finLine("Мой регион",c.location||"Не указан")+skillPanel()+'</div>',caseMiniMap(),taskRows)+actions+'<div class="command-board">'+pulseSummary()+
     '<div class="command-projects">'+lobbySection("Активные проекты <span>"+active.length+"</span>",lobbyLink("projects","Все проекты ↗"),projectRows||'<p class="empty">У вас пока нет активных объектов.</p>')+'</div>'+
     '<div class="command-tasks">'+lobbySection("Мои задачи <span>"+openTasks.length+"</span>",lobbyLink("tasks","Все задачи ↗"),taskRows||'<p class="empty">Открытых личных задач сейчас нет.</p>')+'</div></div>'+
     '<div class="command-details">'+lobbySection("Активность в Grid",lobbyLink("grid","Открыть Grid ↗"),communityWorkFeed(acceptedWorkEvents(c.id).slice(0,3))||'<p class="empty">Здесь появятся принятые работы.</p>')+
