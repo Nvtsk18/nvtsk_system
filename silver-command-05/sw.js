@@ -1,11 +1,11 @@
-const CACHE="nvtsk-rc13-integrated-20261206-2";
+const CACHE="nvtsk-rc13-integrated-20261206-3";
 const CORE=[
  "./grid-participation.mjs","./grid-network-ui.mjs","./grid-network-api.mjs","./grid-network-map.mjs","./silver-mobile.mjs","./silver-mobile.css","./cloud.html","./cloud-mobile.css","./cloud-mobile.mjs","./cloud-client.js","./unified-api.mjs",
  "./dna-events.mjs","./evidence-intent.mjs","./scoped-client.mjs","./offline-auth.mjs","./offline-engine.mjs","./media-engine.mjs","./vendor/supabase-2.119.2.js",
  "./adaptive-actions.mjs","./adaptive-learning.mjs","./adaptive-readiness.mjs","./grid-team-matching.mjs",
- "./","./index.html","./adaptive-events.js?v=121","./merit-engine.js?v=121","./work-operations.js?v=121","./model.js?v=121","./pv-project-card-v62.js?v=74","./training-maps.js?v=121","./app.js?v=122",
+ "./","./index.html","./adaptive-events.js?v=121","./merit-engine.js?v=121","./work-operations.js?v=121","./model.js?v=121","./pv-project-card-v62.js?v=74","./training-maps.js?v=121","./app.js?v=123",
  "./pv-cases.html","./pv-cases/viewer.js?v=1","./pv-cases/viewer.css?v=1",
- "./case-estimate.js?v=115","./grid.css?v=122","./art/grid-weave.webp",
+ "./case-estimate.js?v=115","./grid.css?v=123","./art/grid-weave.webp",
  "./grid-demo.html","./art/grid-demo-cover.webp",
  "./workspace-layout.css?v=113","./silver-dna.css?v=113","./art/command-office.webp","./art/bodensee-west.svg","./art/osnabrueck-city.webp","./art/bodensee-pv.webp",
  "./art/fonts/inter-latin-wght-normal.woff2","./art/fonts/inter-cyrillic-wght-normal.woff2",

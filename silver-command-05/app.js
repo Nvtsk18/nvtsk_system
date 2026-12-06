@@ -260,6 +260,7 @@ function replaceTrainingMap(card, region, siteId) {
   template.innerHTML = trainingMap(region,siteId,card.hasAttribute("data-dashboard-atlas"));
   const next = template.content.firstElementChild;
   card.replaceWith(next);
+  if(next.hasAttribute("data-dashboard-atlas"))syncHomePanelObject();
   return next;
 }
 
@@ -374,12 +375,13 @@ function setMapCase(picker) {
   const details = document.getElementById("dna-map-details");
   const project = state.cases.find(c => c.id === picker.value);
   details.hidden = !project;
-  if (!project) { details.replaceChildren(); return; }
+  if (!project) { details.replaceChildren(); syncHomePanelObject(); return; }
   const progress = pct(project.id);
   const route = "case/"+esc(project.id);
   details.innerHTML = '<div class="atlas-address"><div><small>Адрес объекта</small><strong>'+esc(project.address || project.city || "Адрес не указан")+'</strong></div><div class="atlas-completion"><small>Готовность</small><b>'+progress+'%</b></div></div>'+
     '<progress max="100" value="'+progress+'" aria-label="Готовность объекта"></progress>'+
     '<div class="atlas-actions"><button id="dna-open-case" data-route="'+route+'">'+icon("folder")+'Открыть Case</button><button data-route="'+route+'/work">'+icon("check")+'Работы и задачи</button></div>';
+  syncHomePanelObject();
 }
 document.addEventListener("click", e => {
   const pin = e.target.closest("[data-map-city]");
@@ -1166,9 +1168,68 @@ const HOME_MAP=1;
 function homeDeck(hero,map,taskRows){
   const grid=lobbySection("Grid",lobbyLink("grid","Лента"),lobbyLink("messenger","Предложения и переговоры"));
   const timeline=lobbySection("Ход работ",lobbyLink("tasks","Все задачи"),taskRows||'<p class="empty">Открытых задач пока нет.</p>');
-  return '<details class="messenger-drawer"><summary>Сообщения</summary>'+marketPanel()+'</details>'+
-    '<div class="home-deck" aria-label="Главная">'+[hero,map,grid,timeline].map((s,i)=>'<div id="home-mode-'+i+'" class="home-slide"'+(i===HOME_MAP?'':' hidden')+'>'+s+'</div>').join("")+'</div>';
+  return '<div class="home-deck" aria-label="Главная">'+[hero,map,grid,timeline].map((s,i)=>'<div id="home-mode-'+i+'" class="home-slide"'+(i===HOME_MAP?'':' hidden')+'>'+s+'</div>').join("")+'</div>';
 }
+function homeContextPanels(profile){
+  const tools=links=>'<div class="home-panel-links">'+links.map(([route,label])=>lobbyLink(route,label)).join("")+'</div>';
+  const primary=lobbySection("Профиль","",'<p><strong>'+esc(profile.name)+'</strong>'+ (profile.headline?' · '+esc(profile.headline):"")+'</p>'+tools([["member/"+profile.id,"Открыть профиль"],["skills","Навыки и часы"]]))+
+    lobbySection("Выбранный объект","",'<div data-home-object></div>')+
+    lobbySection("Быстрые действия","",tools([["grid","GRID"],["projects","Проекты"],["lager","Склад"],["tasks","Задачи"]]));
+  const panel=(name,title,content)=>'<aside class="home-context-panel home-context-'+name+'" id="home-'+name+'-panel" aria-labelledby="home-'+name+'-title" hidden>'+
+    '<header class="home-panel-heading"><h2 id="home-'+name+'-title">'+title+'</h2><button type="button" data-home-panel-close="'+name+'" aria-label="Закрыть панель «'+title+'»">×</button></header>'+
+    '<div class="home-panel-body">'+content+'</div></aside>';
+  return panel("primary","Объект и профиль",primary)+panel("secondary","Чаты и действия",'<div data-home-case-actions></div>'+marketPanel());
+}
+function syncHomePanelObject(){
+  const object=document.querySelector("[data-home-object]"),actions=document.querySelector("[data-home-case-actions]");
+  if(!object||!actions)return;
+  const atlas=document.querySelector("#home-mode-1 [data-dashboard-atlas]");
+  const real=state.cases.find(c=>c.id===atlas?.querySelector("#dna-map-case")?.value);
+  const region=atlas?.dataset.region?NVTrainingMaps.forRoute(atlas.dataset.region):null;
+  const selected=atlas?.querySelector("[data-map-select]")?.value;
+  const training=region?.sites.find(site=>site.id===selected);
+  if(real){
+    object.innerHTML='<p><strong>'+esc(real.title)+'</strong></p><p>'+esc(real.address||real.city||"Адрес не указан")+'</p>'+
+      lobbyLink("case/"+real.id,"Открыть Case")+lobbyLink("case/"+real.id+"/work","Работы и задачи");
+  }else if(training){
+    object.innerHTML='<p><small>Учебная карта</small></p><p><strong>'+esc(training.title)+'</strong></p><p>'+esc(training.place)+'</p>';
+  }else{
+    object.innerHTML='<p class="hint">Объект не выбран. Выберите его на карте.</p>';
+  }
+  actions.innerHTML=real&&!lab&&ownsCase(real.id)?lobbySection("Действия по Case","",'<p>'+esc(real.title)+'</p>'+button("Фото объекта","new-case-media",real.id)):"";
+}
+function homePanelControls(side){
+  return Array.from(document.querySelectorAll('[data-home-panel-toggle="'+side+'"]'+(side==="primary"?",[data-home-primary-mobile]":"")));
+}
+function setHomePanel(side,open,control){
+  if(!["primary","secondary"].includes(side))return;
+  const panel=document.getElementById("home-"+side+"-panel");
+  if(!panel||panel.hidden===!open)return;
+  panel.hidden=!open;
+  homePanelControls(side).forEach(item=>item.setAttribute("aria-expanded",String(open)));
+  const both=["primary","secondary"].every(key=>!document.getElementById("home-"+key+"-panel").hidden);
+  document.body.classList.toggle("has-two-home-panels",both);
+  if(open&&control)panel.querySelector("[data-home-panel-close]").focus({preventScroll:true});
+  if(!open&&control)homePanelControls(side).find(item=>item.getClientRects().length)?.focus({preventScroll:true});
+}
+document.addEventListener("click",event=>{
+  const mobile=event.target.closest("[data-home-primary-mobile]"),control=event.target.closest("[data-home-panel-toggle]");
+  const exit=event.target.closest("[data-home-panel-close]");
+  if(mobile&&!document.body.classList.contains("has-home-modes"))return;
+  const name=mobile?"primary":control?.dataset.homePanelToggle||exit?.dataset.homePanelClose;
+  if(!name)return;
+  const panel=document.getElementById("home-"+name+"-panel");
+  if(!panel)return;
+  if(mobile){event.preventDefault();mobile.parentElement.open=false;}
+  setHomePanel(name,exit?false:panel.hidden,mobile||control||exit);
+});
+document.addEventListener("keydown",event=>{
+  if(event.key!=="Escape")return;
+  const panel=event.target.closest(".home-context-panel:not([hidden])");
+  if(!panel||document.getElementById("dialog")?.open)return;
+  event.preventDefault();
+  setHomePanel(panel.classList.contains("home-context-primary")?"primary":"secondary",false,panel);
+});
 function selectHomeMode(index){
   const deck=document.querySelector(".home-deck"),strip=document.querySelector("#nav .home-switch");
   if(!deck||strip.hidden||!Number.isInteger(index)||index<0||index>=deck.children.length)return;
@@ -1179,15 +1240,25 @@ function selectHomeMode(index){
 function syncHomeModes(){
   const strip=document.querySelector("#nav .home-switch");
   const home=!!document.querySelector(".home-deck"),scope=home?JSON.stringify([account().id,activeWorkspace().id,lab?state.actor:null]):"";
+  const sameHome=home&&document.body.classList.contains("has-home-modes")&&strip.dataset.scope===scope;
+  const openPanels=sameHome?["primary","secondary"].filter(side=>homePanelControls(side).some(item=>item.getAttribute("aria-expanded")==="true")):[];
   strip.hidden=!home;
   document.body.classList.toggle("has-home-modes",home);
+  document.body.classList.remove("has-two-home-panels");
+  const mobile=document.querySelector("[data-home-primary-mobile]");
+  mobile.setAttribute("aria-label",home?"Объект и профиль":"Быстрые действия");
+  if(home){mobile.setAttribute("aria-controls","home-primary-panel");mobile.parentElement.open=false;}
+  else{mobile.removeAttribute("aria-controls");mobile.removeAttribute("aria-expanded");}
   if(!home)return;
+  ["primary","secondary"].forEach(side=>homePanelControls(side).forEach(item=>item.setAttribute("aria-expanded","false")));
+  syncHomePanelObject();
+  openPanels.forEach(side=>setHomePanel(side,true));
   if(strip.dataset.scope!==scope){strip.dataset.scope=scope;strip.dataset.mode=String(HOME_MAP);}
   selectHomeMode(Number(strip.dataset.mode));
 }
 let homeSwipe=null,stripClickSuppressedUntil=0;
 document.addEventListener("pointerdown",event=>{
-  if(!event.target.closest("#nav .home-switch")||!event.isPrimary)return;
+  if(!event.target.closest("#nav .home-switch")||event.target.closest("[data-home-panel-toggle]")||!event.isPrimary)return;
   stripClickSuppressedUntil=0;
   if(event.pointerType==="mouse")return;
   homeSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
@@ -1238,7 +1309,7 @@ function personalLobby() {
   const currentTask=!lab&&openTasks.find(task=>task.status==="doing"&&task.assignee===c.id);
   const workOnMap='<section class="home-map-heading" aria-labelledby="home-map-title"><h1 id="home-map-title">Моя работа на карте</h1>'+
     (currentTask?'<p>Текущая задача: '+lobbyLink("shard/"+currentTask.shardId,currentTask.title)+'</p>':"")+'</section>'+caseMiniMap();
-  return '<div class="command">'+homeDeck(hero,workOnMap,taskRows)+actions+'<div class="command-board">'+pulseSummary()+
+  return '<div class="command">'+homeDeck(hero,workOnMap,taskRows)+homeContextPanels(c)+actions+'<div class="command-board">'+pulseSummary()+
     '<div class="command-projects">'+lobbySection("Активные проекты <span>"+active.length+"</span>",lobbyLink("projects","Все проекты ↗"),projectRows||'<p class="empty">У вас пока нет активных объектов.</p>')+'</div>'+
     '<div class="command-tasks">'+lobbySection("Мои задачи <span>"+openTasks.length+"</span>",lobbyLink("tasks","Все задачи ↗"),taskRows||'<p class="empty">Открытых личных задач сейчас нет.</p>')+'</div></div>'+
     '<div class="command-details">'+lobbySection("Активность в Grid",lobbyLink("grid","Открыть Grid ↗"),communityWorkFeed(acceptedWorkEvents(c.id).slice(0,3))||'<p class="empty">Здесь появятся принятые работы.</p>')+

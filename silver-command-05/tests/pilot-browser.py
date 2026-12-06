@@ -95,12 +95,45 @@ with sync_playwright() as pw:
     tab("workspace")
     page.locator('[data-tool="create-case"]').click()
     expect(page.locator("#silverHome")).not_to_be_visible()
-    page.locator("#budget").fill("10000")
+    case_form=page.locator("#gridCaseCreate")
+    expect(case_form).to_be_visible()
+    case_title="Мобильный Case после обрыва"
+    case_form.get_by_label("Название проекта").fill(case_title)
+    case_form.get_by_label("Бюджет, €").fill("100,00")
+    attempts=[]
+    def record_case_request(request):
+        if request.method=="POST" and request.url.endswith("/rest/v1/rpc/grid_network_action"):
+            body=request.post_data_json
+            if body.get("action")=="create_case":
+                attempts.append(body["payload"])
+    page.on("request",record_case_request)
     ctx.set_offline(True)
-    page.locator("#case").click()
-    expect(page.locator("#queueStatus")).to_contain_text("1")
+    page.wait_for_function("()=>!navigator.onLine")
+    case_form.get_by_role("button",name="Сохранить Case").click()
+    expect(case_form.get_by_role("status")).to_contain_text("Отправим при подключении")
+    # Read the persisted intent; never place an operation into storage from the test.
+    draft_key=page.evaluate("""workspace=>Object.keys(localStorage).find(key=>{
+        try { const k=JSON.parse(key); return k[0]==='nvtsk.case.create.v1'&&k[2]===workspace; }
+        catch {return false;}
+    })""",fixture["workspace"])
+    assert draft_key
+    draft=page.evaluate("key=>JSON.parse(localStorage.getItem(key))",draft_key)
+    assert draft["title"]==case_title and draft["budget_cents"]==10000
+    assert attempts==[]
     ctx.set_offline(False)
+    case_option=page.locator(f'#caseid option[value="{draft["case_id"]}"]')
+    expect(case_option).to_have_count(1)
     expect(page.locator("#caseid option")).to_have_count(2)
+    expect(page.locator(f'#gridPublicationCase option[value="{draft["case_id"]}"]')).to_have_text(case_title)
+    assert attempts==[draft],attempts
+    assert page.evaluate("key=>localStorage.getItem(key)",draft_key) is None
+    page.reload()
+    expect(case_option).to_have_count(1)
+    expect(page.locator("#caseid option")).to_have_count(2)
+    assert attempts==[draft],attempts
+    page.remove_listener("request",record_case_request)
+    tab("workspace")
+    page.locator('[data-tool="projects"]').click()
     page.locator("#caseid").select_option(fixture["caseId"])
     page.locator("#member").select_option(fixture["workerId"])
     page.locator("#value").fill("1000")
