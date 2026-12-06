@@ -1,11 +1,14 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NVTSK Cloud Workspace</title><link rel="stylesheet" href="cloud-mobile.css"><link rel="stylesheet" href="silver-mobile.css"><script src="vendor/supabase-2.119.2.js"></script><body>
 <header><img src="art/nvtsk-approved.webp" alt=""><b>NVTSK SYSTEM</b><a href="index.html">Local First</a></header><main>
 <p id="status" role="status">Подключение…</p>
-<section id="auth"><h1>Ваша бригада</h1><form id="credentials" aria-busy="true"><label>Email<input id="email" type="email" required autocomplete="email"></label><label>Пароль<input id="password" required minlength="6" type="password" autocomplete="current-password"></label><button type="submit" id="login" disabled>Войти</button><button type="button" id="signup" disabled>Создать аккаунт</button><button type="button" id="google" hidden>Войти через Google</button></form></section><div id="workspace" hidden><label>Пространство<select id="spaces"></select></label><nav id="cloudNav" aria-label="Навигация"><button data-tab="grid">Grid</button><button data-tab="workspace">Workspace</button><button data-tab="messages">Сообщения</button><button data-tab="profile">Профиль</button></nav>
+<section id="auth"><h1>Ваша бригада</h1><form id="credentials" aria-busy="true"><label>Email<input id="email" type="email" required autocomplete="email"></label><label>Ник для нового аккаунта<input id="nickname" autocomplete="nickname" maxlength="60"></label><label>Пароль<input id="password" required minlength="6" type="password" autocomplete="current-password"></label><button type="submit" id="login" disabled>Войти</button><button type="button" id="signup" disabled>Создать аккаунт</button><button type="button" id="google" hidden>Войти через Google</button></form></section><div id="workspace" hidden><label>Пространство<select id="spaces"></select></label><nav id="cloudNav" aria-label="Навигация"><button data-tab="grid">Grid</button><button data-tab="workspace">Workspace</button><button data-tab="messages">Сообщения</button><button data-tab="profile">Профиль</button></nav>
 <section id="atlas"><h2>Grid</h2><div class="toggle"><button id="showMap">Карта</button><button id="showFeed">Лента</button></div><div id="mapPane"><p>Учебные объекты · Bodensee и Osnabrück</p><iframe loading="lazy" id="mapFrame" title="Карта учебных объектов"></iframe></div><div id="caseFeed"><div id="postsList" aria-live="polite"></div><h3>Мои объекты</h3><div id="caseLinks"></div></div>
 <details id="gridCreate"><summary>Создать</summary><button data-grid-start="budget">Case</button><button data-grid-start="value">Shard</button><button data-grid-start="dealScope">Предложение</button><button data-grid-start="postText">Публикацию</button></details>
 <form id="postForm" hidden><label>Сообщение бригаде<textarea id="postText" required maxlength="2000"></textarea></label><button id="publishPost" type="submit">Опубликовать</button></form></section>
 <section id="dna"><h2>Silver DNA Center</h2><p>Цифровые паспорта · единая система</p><div id="dnaCenter" class="dna-center"></div><article class="dna-passport"><h3>Individual Merit DNA</h3><div id="individual"></div></article><article class="dna-passport"><h3>Creator DNA</h3><p id="creator"></p></article><article class="dna-passport"><h3>Quality DNA</h3><div id="quality"></div></article><article class="dna-passport"><h3>Trust DNA</h3><p id="trust"></p><small>История приёмки · платёжная надёжность пока не оценена</small></article></section><p id="queueStatus" role="status"></p><button id="logout">Выйти</button><section><input id="name" placeholder="Название пространства"><button id="create">Создать пространство</button><button id="refresh">Обновить данные</button><input id="invite" placeholder="Код приглашения"><button id="join">Принять приглашение</button><details id="inviteTools" hidden><summary>Пригласить участника</summary><input id="inviteEmail" type="email" placeholder="Email участника"><select id="inviteRole"><option value="member">Участник</option><option value="manager">Руководитель</option></select><button id="makeInvite">Получить код приглашения</button><output id="inviteCode"></output></details></section><section><h2>Case</h2><input id="budget" type="number" min="1" step="1" placeholder="Бюджет в евроцентах"><button id="case">Создать Case</button><h2>Shard</h2><select id="caseid" aria-label="Рабочий Case"></select><div class="case-shortcuts"><button id="caseContact" type="button">Связаться по Case</button><button id="caseDocuments" type="button">Фото и PDF</button><button id="caseTerms" type="button">Условия / Nachtrag</button></div><section id="caseDocumentsPanel" hidden aria-label="Документы Case"><h3>Фото и PDF</h3><p>Доступные вам файлы выбранного Case</p><button id="caseDocumentsRefresh" type="button">Обновить документы</button><div id="caseDocumentList" aria-live="polite"></div></section><label>Участник<select id="member"></select></label><input id="value" type="number" min="1" step="1" placeholder="Стоимость в евроцентах"><button id="shard">Создать Shard</button><select id="shardid" aria-label="Выбранный Shard"></select><button id="shardContact" type="button">Связаться по Shard</button><p id="shardActionStatus" role="status"></p><p id="shardReviewNote" hidden></p><label id="shardReturnLabel" hidden>Что необходимо исправить<textarea id="shardReturnReason" maxlength="2000" rows="3"></textarea></label><button id="shardReturn" hidden type="button">Вернуть на доработку</button><input id="evidence" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><p id="uploadStatus" role="status"></p><button id="submit">Сдать работу</button><button id="master">Подтвердить Master</button><select id="tag"><option>HAND</option><option>HEAD</option><option>MASTER</option></select><button id="accept">Принять работу</button></section><section><h2>Grid</h2><input id="skills" placeholder="Навыки через запятую"><input id="minutes" type="number" placeholder="Доступные минуты"><button id="available">Объявить доступность</button><label>Материалы · артикул и количество на строку<textarea id="bom" placeholder="RAIL 30"></textarea></label><button id="match">Проверить готовность Case</button><div class="metrics" id="gridresult"></div><h3>Adaptive Core</h3><label>Требуемые навыки и BOM — из полей Grid</label><input id="requiredMinutes" type="number" min="0" placeholder="Требуемые минуты на участника"><label><input id="needsTransport" type="checkbox" checked>Нужен транспорт</label><button id="adaptiveRefresh">Пересчитать готовность</button><article class="dna-passport"><h3>Adaptive Readiness</h3><div class="metrics" id="adaptiveView" aria-live="polite"></div></article><h3>Рекомендуемые действия</h3><div id="adaptiveActions"></div><h3>Company DNA</h3><button id="companyRefresh">Обновить паспорт компании</button><article class="dna-passport"><h3>Company DNA</h3><div class="metrics" id="companyView"></div></article><h3>Team DNA</h3><input id="teamName" placeholder="Название бригады"><button id="teamCreate">Создать бригаду</button><select id="teamSelect"></select><button id="teamRefresh">Обновить паспорт</button><button id="teamJoin">Добавить выбранного участника</button><button id="teamLeave">Исключить выбранного участника</button><button id="teamAssign">Назначить бригаду на Case</button><article class="dna-passport"><h3>Team DNA</h3><div class="metrics" id="teamPassport"></div></article><h3>Grid Team Matching</h3><input id="teamRate" type="number" min="0" step="0.01" placeholder="Плановая ставка €/ч"><button id="teamMatch">Найти бригады для Case</button><div id="teamMatches"></div><h3>Learning DNA</h3><input id="learnType" placeholder="Тип работ, например PV"><input id="learnUnits" type="number" min="0.01" step="0.01" placeholder="Объём в единицах выбранного типа"><input id="learnMinutes" type="number" min="1" placeholder="Прогноз человеко-минут"><button id="saveForecast">Сохранить прогноз Case</button><select id="learnForecast"></select><button id="saveResult">Подтвердить фактический объём Case</button><select id="feedbackKind"><option>material</option><option>transport</option><option>candidate</option><option>schedule</option><option>deal</option><option>finance</option></select><select id="feedbackOutcome"><option>resolved</option><option>unresolved</option><option>unknown</option></select><button id="saveFeedback">Записать результат рекомендации</button><button id="learnRefresh">Обновить модель</button><article class="dna-passport"><h3>Learning DNA</h3><div class="metrics" id="learnView"></div></article></section><section><h2>Resource & Time DNA</h2><input id="sku" placeholder="Артикул материала"><input id="unit" placeholder="Единица: m, pcs"><input id="qty" type="number" min="0.001" step="0.001" placeholder="Количество"><button id="stockAdd">Пополнить склад</button><button id="reserve">Резерв для выбранного Case</button><select id="reservations"></select><button id="issue">Выдать резерв</button><button id="cancelReserve">Отменить резерв</button><button id="resourceRefresh">Обновить ресурсы</button><article class="dna-passport"><h3>Resource DNA</h3><div class="metrics" id="resourceView"></div></article><input id="workDate" type="date"><input id="workMinutes" type="number" min="1" max="1440" placeholder="Рабочие минуты"><button id="logTime">Записать время выбранного Shard</button><select id="workLogs"></select><button id="confirmTime">Подтвердить часы</button><button id="timeRefresh">Обновить часы</button><article class="dna-passport"><h3>Time DNA</h3><div class="metrics" id="timeView"></div></article><button id="dealForecast">Расчёт по согласованной ставке</button><div class="metrics" id="forecastView"></div></section><section id="financeDNA" class="finance-dna"><h2>Finance DNA</h2><p class="finance-caption">Финансовый паспорт Case</p><div class="metrics finance-metrics" id="financial"></div><div id="financeEntry"><label>Сумма, €<input id="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="250,00"></label><label>Банковский идентификатор<input id="bankReference" maxlength="200" autocomplete="off" placeholder="Referenz / Transaktions-ID"></label><button id="pay">Записать перевод</button></div><input id="paymentid" type="hidden"><button id="confirm" hidden>Подтвердить получение</button><button id="finance">Обновить финансы</button><h3>История платежей</h3><div id="paymentHistory" class="metrics" aria-live="polite"></div></section><section id="island"><h2>Silver Island <span id="unread"></span></h2><p id="dialogScopeLabel" aria-live="polite"></p><button id="returnCase" hidden type="button">Назад в Case</button><button id="allDialogs" hidden type="button">Все диалоги</button><label id="contactRecipientLabel" hidden>Собеседник<select id="contactRecipient"></select></label><select id="context"><option value="case">Case</option><option value="shard">Shard</option></select><button id="newdialog">Диалог с выбранным исполнителем</button><button id="dialogsrefresh">Обновить диалоги</button><select id="dialogs"></select><div id="messages" aria-live="polite"></div><textarea id="message" maxlength="8000" placeholder="Сообщение"></textarea><button id="sendmessage">Отправить</button><h3>Согласование сделки</h3><select id="dealKind"><option value="base">Основной договор</option><option value="nachtrag">Nachtrag</option></select><select id="dealMode"><option value="fixed">Фиксированная цена</option><option value="hourly">За час</option><option value="piece">За единицу</option></select><input id="dealAmount" type="number" min="0.01" step="0.01" placeholder="Сумма / ставка, €"><textarea id="dealScope" placeholder="Объём работ и условия"></textarea><button id="dealCreate">Предложить условия выбранному участнику</button><button id="dealRefresh">Обновить сделки</button><select id="dealList"></select><div class="metrics" id="dealDetails"></div><button id="dealPropose">Встречное предложение</button><button id="dealAccept">Подтвердить текущую версию</button></section><p id="data" hidden></p></div></main><script type="module">
+import {prepareEvidence, pendingEvidence, attachReceipt, finishEvidence, discardRejectedIntent} from './evidence-intent.mjs';
+import {validateEvidenceFile} from './media-engine.mjs';
+import {scopedClient} from './scoped-client.mjs';
 import {authenticatedQueue} from './offline-auth.mjs';
 import {dnaEvents} from './dna-events.mjs';
 import {setupMobile,metrics} from './cloud-mobile.mjs';
@@ -21,14 +24,15 @@ import {assessCase} from "./adaptive-readiness.mjs";
 import {unifiedAPI} from "./unified-api.mjs";
 const authenticated=createClient(cloudUrl,cloudKey);
 let principal=null;
-const dataClient=createClient(cloudUrl,cloudKey,{accessToken:async()=>{
-  const {data,error}=await authenticated.auth.getSession();
-  if(error)throw error;
-  if(!principal || principal!==data.session?.user.id)throw Error('Сессия изменилась');
-  return data.session.access_token;
-}});
-const raw={auth:authenticated.auth,storage:dataClient.storage,
-  from:dataClient.from.bind(dataClient),rpc:dataClient.rpc.bind(dataClient),
+let transport;
+function openScope(){transport?.close();transport=scopedClient(createClient,cloudUrl,cloudKey,authenticated.auth,principal);}
+openScope();
+const raw={auth:authenticated.auth,
+  storage:{from:bucket=>({
+    upload:(...args)=>transport.client.storage.from(bucket).upload(...args),
+    download:(...args)=>transport.client.storage.from(bucket).download(...args)
+  })},
+  from:(...args)=>transport.client.from(...args),rpc:(...args)=>transport.client.rpc(...args),
   channel:authenticated.channel.bind(authenticated),removeChannel:authenticated.removeChannel.bind(authenticated)};
 
 const api=unifiedAPI(raw);
@@ -46,6 +50,7 @@ const mutationKinds={pay:'payment',confirm:'payment',confirmTime:'time',logTime:
 const network=setupGridNetwork(el,api.network,()=>principal?JSON.stringify([epoch,principal]):null,{refreshCases:refresh,goHome:()=>mobile.show('workspace'),goGrid:()=>mobile.show('grid')});
 el('cloudNav').addEventListener('click',()=>void network.refresh());
 function detach() {
+  transport?.close();
   network.clear();
   epoch++; workspaceRole=null;visibleShards=[];visibleMembers=[];contactScope=null;++documentEpoch;el("caseDocumentsPanel").hidden=true;el("caseDocumentList").replaceChildren();el("message").value="";el("contactRecipient").replaceChildren();el("contactRecipientLabel").hidden=true;el("dialogScopeLabel").textContent="";el("returnCase").hidden=el("allDialogs").hidden=true; el('postForm').hidden=true;el('postText').value='';el('postsList').replaceChildren(); ++adaptiveEpoch; ++dialogEpoch; clearDeal(); stopLive(); dna.reset(); if(dnaChannel)raw.removeChannel(dnaChannel);dnaChannel=null;clearInterval(dnaPoll);dnaPoll=null; queue?.close(); queue=null;
   el('queueStatus').textContent=''; el('uploadStatus').textContent='';
@@ -158,9 +163,9 @@ el('postForm').addEventListener('submit',async event=>{
   el('postText').value='';el('postForm').hidden=true;await refreshPosts();
  }catch(e){if(ticket===epoch)status(e.message);}finally{el('publishPost').disabled=false;}
 });
-async function load(){detach();const previousWorkspace=val('spaces'),ticket=epoch,s=await c.session();if(ticket!==epoch)return;principal=s.session?.user.id??null;el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;if(s.session)el("password").value="";el("data").textContent="";el("spaces").replaceChildren();if(s.session){const spaces=await c.workspaces();if(ticket!==epoch)return;for(const w of spaces){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}if(spaces.some(w=>w.id===previousWorkspace))el("spaces").value=previousWorkspace;if(!spaces.length)mobile.show("grid");if(!el("mapFrame").hasAttribute("src"))el("mapFrame").src="index.html#map-bodensee";await attach();await flushQueue();await refresh();void network.refresh();}}
+async function load(){detach();const previousWorkspace=val('spaces'),ticket=epoch,s=await c.session();if(ticket!==epoch)return;principal=s.session?.user.id??null;openScope();el("auth").hidden=!!s.session;el("workspace").hidden=!s.session;if(s.session)el("password").value="";el("data").textContent="";el("spaces").replaceChildren();if(s.session){const spaces=await c.workspaces();if(ticket!==epoch)return;for(const w of spaces){const o=document.createElement("option");o.value=w.id;o.textContent=w.name;el("spaces").append(o);}if(spaces.some(w=>w.id===previousWorkspace))el("spaces").value=previousWorkspace;if(!spaces.length)mobile.show("grid");if(!el("mapFrame").hasAttribute("src"))el("mapFrame").src="index.html#map-bodensee";await attach();await flushQueue();await refresh();void network.refresh();}}
 bind("login",async()=>{if(!el("credentials").reportValidity())return false;await c.signIn(val("email"),val("password"));await load();});
-bind("signup",async()=>{if(!el("credentials").reportValidity())return false;await c.signUp(val("email"),val("password"));await load();if(! (await c.session()).session)alert("Подтвердите email перед входом");});
+bind("signup",async()=>{if(!el("credentials").reportValidity())return false;const nickname=val("nickname").trim();if(!nickname)throw Error("Укажите ник для нового аккаунта");await c.signUp(val("email"),val("password"),nickname);await load();if(! (await c.session()).session)alert("Подтвердите email перед входом");});
 bind("logout",async()=>{detach();el("workspace").hidden=true;try{await c.signOut();}finally{location.reload();}});
 bind('makeInvite',async()=>{el('inviteCode').textContent=await api.workspace.invite(val('spaces'),val('inviteEmail'),val('inviteRole'));});
 bind('google',()=>c.google());
@@ -189,30 +194,67 @@ function showEvidence(){
  const stage={reserved:'Назначен · ожидает сдачи',submitted:'Сдан · ожидает Master',master_accepted:'Master принял · ожидает заказчика',accepted:'Работа принята · Merit начислен'};
  el('shardActionStatus').textContent=row?(row.status==='reserved'&&row.review_revision>0?'Возвращён на доработку · требуется новый фотоотчёт':stage[row.status]||'Статус: '+row.status):'Выберите Shard';
  const submitted=['submitted','master_accepted','accepted'].includes(row?.status)&&row.evidence?.length;
- el('uploadStatus').textContent=submitted?'Фотоотчёт сдан':localStorage.getItem(evidenceKey())?'Есть незавершённая отправка. Нажмите «Сдать работу», чтобы проверить фото.':'';
+ const key=evidenceKey(), ticket=epoch, legacy=localStorage.getItem(key);
+ const pendingMessage='Есть незавершённая отправка. Нажмите «Сдать работу», чтобы продолжить.';
+ el('uploadStatus').textContent=submitted?'Фотоотчёт сдан':legacy?pendingMessage:'';
+ if(!row||!principal)return;
+ if(submitted&&row.evidence.includes(legacy))localStorage.removeItem(key);
+ void pendingEvidence(key).then(async saved=>{
+   if(ticket!==epoch||key!==evidenceKey()||!saved)return;
+   if(submitted&&row.evidence.includes(saved.id)){
+     await finishEvidence(key,saved.id);
+     if(saved.legacy&&localStorage.getItem(key)==='registration-pending')localStorage.removeItem(key);
+   }else if(!submitted){el('uploadStatus').textContent=pendingMessage;}
+ }).catch(()=>{});
 }
 
-bind("submit",async()=>{
+async function submitEvidence(){
   const ticket=epoch,caseId=val("caseid"),shard=val("shardid"),revision=selectedShard()?.review_revision||0,key=evidenceKey(),file=el("evidence").files[0];
   if(!caseId||!shard||!principal)throw Error('Выберите объект и Shard');
   const current=()=>ticket===epoch&&key===evidenceKey();
-  let id=localStorage.getItem(key);
-  if(!id&&!file)throw Error('Выберите файл');
-  el('uploadStatus').textContent='Проверяем фотоотчёт…';
   const session=(await c.session()).session;
   if(!current()||session?.user.id!==principal)return false;
-  const scoped=unifiedAPI(createClient(cloudUrl,cloudKey,{accessToken:async()=>session.access_token}));
-  if(id){
-    const request={shardId:shard,user:principal};
-    const check=await scoped.media.recover(caseId,id,request);
-    if(check.status!=='uploaded'){
-      if(!file)throw Error('Выберите исходный файл для повторной загрузки');
-      await scoped.media.retry(caseId,id,file,request);
+  const scoped=unifiedAPI(transport.client), legacy=localStorage.getItem(key);
+  const offlineMessage='Отправка сохранена. Повторите при подключении к интернету.';
+  // Some mobile browsers cannot read an already selected File while offline.
+  if(!navigator.onLine&&(legacy||await pendingEvidence(key)))throw Error(offlineMessage);
+  if(file)validateEvidenceFile(file);
+  let intent;
+  try {
+    intent=await prepareEvidence(key,file,legacy);
+  } catch (error) {
+    if(error.name==='NotReadableError'){
+      if(await pendingEvidence(key))throw Error(offlineMessage+' Выберите исходный файл ещё раз.');
+      throw Error('Не удалось прочитать файл. Выберите его ещё раз.');
     }
-  }else{
-    id=await scoped.media.upload(caseId,shard,file,registered=>localStorage.setItem(key,registered));
+    throw error;
+  }
+  if(!intent)throw Error(legacy==='registration-pending'?'Выберите исходный файл для восстановления':'Выберите файл');
+  if(!current())return false;
+  if(!navigator.onLine)throw Error(offlineMessage);
+  el('uploadStatus').textContent='Проверяем фотоотчёт…';
+  let id=intent.id;
+  if(!id){
+    try {
+      id=await scoped.media.register(caseId,shard,intent.filename,intent);
+    } catch (error) {
+      // Only a definitive validation rejection can release this intent. A lost reply must keep it.
+      if(error.code==='22023'){
+        await discardRejectedIntent(key,intent.operation);
+        if(intent.legacy)throw Error('Не удалось однозначно определить старую отправку. Выберите исходный файл.');
+      }
+      if(!error.code || error.code==='NETWORK_ERROR')throw Error(offlineMessage,{cause:error});
+      throw error;
+    }
+    await attachReceipt(key,intent.operation,id);
   }
   if(!current())return false;
+  const request={shardId:shard,user:principal};
+  await scoped.media.retry(caseId,id,file,request);
+  if(!current())return false;
+  const receipt=await scoped.media.recover(caseId,id,{shardId:shard,user:principal});
+  if(!current())return false;
+  if(receipt.status!=='uploaded')throw Error('Хранилище ещё не подтвердило файл');
   // An uncertain response can follow a committed submission. Read its confirmed state first.
   const snapshot=await scoped.workspace.snapshot(val('spaces'));
   if(!current())return false;
@@ -221,9 +263,14 @@ bind("submit",async()=>{
   if((row.review_revision||0)!==revision)throw Error('Попытка сдачи изменилась. Обновите Case.');
   const alreadySubmitted=row.status!=='reserved' && row.evidence?.includes(id);
   const result=alreadySubmitted?'Сохранено':row.review_revision>0?await versionedReview(row,'submit',{p_evidence:[id]}):await sendCommand('advance',{id:shard,action:'submit',evidence:[id]});
-  if(result==='Сохранено'&&current()){localStorage.removeItem(key);el('evidence').value='';el('uploadStatus').textContent='Фотоотчёт сдан';}
+  if(result==='Сохранено'){
+    await finishEvidence(key,id);
+    if(legacy&&localStorage.getItem(key)===legacy)localStorage.removeItem(key);
+    if(current()){el('evidence').value='';el('uploadStatus').textContent='Фотоотчёт сдан';}
+  }
   return result;
-});
+}
+bind('submit',submitEvidence);
 async function listCaseDocuments(){
  const ticket=++documentEpoch,actor=principal,w=val('spaces'),caseId=val('caseid');
  const root=el('caseDocumentList'),valid=()=>ticket===documentEpoch&&actor===principal&&w===val('spaces')&&caseId===val('caseid');
@@ -261,7 +308,7 @@ async function versionedReview(row,action,extra={}){
   const prior=JSON.parse(localStorage.getItem(key)||'null');
   if(prior&&JSON.stringify(prior.payload)!==JSON.stringify(payload))throw Error('Повторите прежнюю операцию с теми же данными');
   const intent=prior||{id:crypto.randomUUID(),payload};localStorage.setItem(key,JSON.stringify(intent));
-  const scoped=unifiedAPI(createClient(cloudUrl,cloudKey,{accessToken:async()=>session.access_token}));
+  const scoped=unifiedAPI(transport.client);
   let receipt;
   try{receipt=await scoped.review.advance({...payload,p_operation:intent.id});}
   catch(e){if(e.code==='P0001'||e.code==='42501')localStorage.removeItem(key);throw e;}
@@ -279,7 +326,7 @@ bind('shardReturn',async()=>{
 });
 bind("master",()=>{const row=selectedShard();return row?.review_revision>0?versionedReview(row,'master_accept'):sendCommand("advance",{id:val("shardid"),action:"master_accept"});});
 bind("accept",()=>{if(!window.confirm("Принять работу окончательно? Будет начислен Merit с уровнем "+val("tag")+"."))return false;const row=selectedShard();return row?.review_revision>0?versionedReview(row,'client_accept',{p_tag:val("tag")}):sendCommand("advance",{id:val("shardid"),action:"client_accept",tag:val("tag")});});
-el("spaces").addEventListener("change",async()=>{detach();try{await attach();await flushQueue();await refresh();void network.refresh();}catch(e){status(e.message);}});el("caseid").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
+el("spaces").addEventListener("change",async()=>{detach();openScope();try{await attach();await flushQueue();await refresh();void network.refresh();}catch(e){status(e.message);}});el("caseid").addEventListener("change",()=>refresh().catch(e=>status(e.message)));
 function materialNeeds(){
  const rows=val('bom').trim();const needs=Object.create(null);
  if(!rows)return needs;

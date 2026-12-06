@@ -1,7 +1,7 @@
-const CACHE="nvtsk-preflight-121-05-shard-review-candidate-9";
+const CACHE="nvtsk-rc13-integrated-20261206-1";
 const CORE=[
  "./grid-participation.mjs","./grid-network-ui.mjs","./grid-network-api.mjs","./grid-network-map.mjs","./silver-mobile.mjs","./silver-mobile.css","./cloud.html","./cloud-mobile.css","./cloud-mobile.mjs","./cloud-client.js","./unified-api.mjs",
- "./dna-events.mjs","./offline-auth.mjs","./offline-engine.mjs","./media-engine.mjs","./vendor/supabase-2.119.2.js",
+ "./dna-events.mjs","./evidence-intent.mjs","./scoped-client.mjs","./offline-auth.mjs","./offline-engine.mjs","./media-engine.mjs","./vendor/supabase-2.119.2.js",
  "./adaptive-actions.mjs","./adaptive-learning.mjs","./adaptive-readiness.mjs","./grid-team-matching.mjs",
  "./","./index.html","./adaptive-events.js?v=121","./merit-engine.js?v=121","./work-operations.js?v=121","./model.js?v=121","./pv-project-card-v62.js?v=74","./training-maps.js?v=121","./app.js?v=121",
  "./pv-cases.html","./pv-cases/viewer.js?v=1","./pv-cases/viewer.css?v=1",

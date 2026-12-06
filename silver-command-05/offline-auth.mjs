@@ -20,9 +20,15 @@ export async function authenticatedQueue(client, workspace, storage = localStora
     if (error) throw error;
     return data;
   }
-  const send = (w, id, command, payload) => rpc('sync_operation', {
+  const send = async (w, id, command, payload, _user, expectedRole) => {
+    if (expectedRole) {
+      const snap = await rpc('workspace_snapshot', {p_workspace: w});
+      if (snap.role !== expectedRole) throw Object.assign(new Error('Роль изменилась'), {code: '42501'});
+    }
+    return rpc('sync_operation', {
     p_workspace: w, p_operation: id, p_command: command, p_payload: payload
-  });
+    });
+  };
   const durable = Boolean(globalThis.navigator?.locks);
   const queue = durable ? offlineEngine({
     storage, user, workspace, send, currentUser: async () => (await session())?.user.id,
@@ -38,11 +44,12 @@ export async function authenticatedQueue(client, workspace, storage = localStora
   return {
     user, workspace, durable,
     pending: () => queue?.pending() ?? [],
-    async enqueue(command, payload) {
+    discardRejected: id => queue?.discardRejected(id),
+    async enqueue(command, payload, id = crypto.randomUUID(), role) {
       if (controller.signal.aborted) throw Error('Сессия изменилась');
-      if (durable) return queue.enqueue(command, payload);
+      if (durable) return queue.enqueue(command, payload, id, role);
       if (globalThis.navigator?.onLine === false) throw Error('Для сохранения в этом браузере нужен интернет');
-      return send(workspace, crypto.randomUUID(), command, payload);
+      return send(workspace, id, command, payload, user, role);
     },
     async flush() { return queue ? queue.flush() : {status: 'ok'}; },
     close() { close(); subscription.unsubscribe(); }

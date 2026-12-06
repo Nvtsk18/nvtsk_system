@@ -113,14 +113,52 @@ with sync_playwright() as pw:
     expect(page.locator("#master")).not_to_be_visible()
     expect(page.locator("#accept")).not_to_be_visible()
     expect(page.locator("#shard")).not_to_be_visible()
-    requests=[]
-    page.on("request",lambda r: requests.append(r.url) if r.url.endswith("/rpc/register_evidence") else None)
+    registrations=[]
+    evidence_rpc="**/rest/v1/rpc/register_evidence"
+    intent_key=page.evaluate("parts=>JSON.stringify(['nvtsk.evidence.v1',...parts])",
+        [fixture["workerId"],fixture["workspace"],fixture["caseId"],shard])
+    def read_intent():
+        return page.evaluate("async k=>(await import('./evidence-intent.mjs')).pendingEvidence(k)",intent_key)
+    def lose_reply(route):
+        operation=route.request.post_data_json["p_operation"]
+        assert read_intent()["operation"]==operation
+        response=route.fetch()
+        assert response.ok
+        registrations.append((operation,response.json()))
+        route.abort("failed")
+    page.route(evidence_rpc,lose_reply)
     page.locator("#evidence").set_input_files(app/"art"/"roof.webp")
+    page.locator("#submit").click()
+    expect(page.locator("#status")).to_contain_text("подключении к интернету")
+    page.unroute(evidence_rpc)
+    assert len(registrations)==1 and not read_intent().get("id")
+    logout()
+    login("outsider")
+    expect(page.locator("#caseid option")).to_have_count(0)
+    logout()
+    login("worker")
+    page.reload()
+    tab("workspace")
+    page.locator('[data-tool="projects"]').click()
+    page.locator("#caseid").select_option(fixture["caseId"])
+    page.locator("#shardid").select_option(shard)
+    expect(page.locator("#uploadStatus")).to_contain_text("незавершённая")
+    page.locator("#evidence").set_input_files(app/"tests"/"fixtures"/"work-report.pdf")
+    page.locator("#submit").click()
+    expect(page.locator("#status")).to_contain_text("исходный файл")
+    page.locator("#evidence").set_input_files(app/"art"/"roof.webp")
+    def record_retry(route):
+        response=route.fetch()
+        assert response.ok
+        registrations.append((route.request.post_data_json["p_operation"],response.json()))
+        route.fulfill(response=response)
+    page.route(evidence_rpc,record_retry)
     upload="**/storage/v1/object/nvtsk-evidence/*"
     page.route(upload,lambda route:route.abort("failed"))
     page.locator("#submit").click()
-    expect(page.locator("#status")).to_contain_text("Evidence upload not confirmed")
+    expect(page.locator("#status")).to_contain_text("Загрузка файла не подтверждена")
     page.unroute(upload)
+    assert len(registrations)==2 and registrations[0]==registrations[1]
     page.locator("#submit").click()
     expect(page.locator("#uploadStatus")).to_contain_text("Фотоотчёт сдан")
     expect(page.locator("#submit")).not_to_be_visible()
@@ -142,7 +180,22 @@ with sync_playwright() as pw:
     page.locator("#returnCase").click()
     expect(page.locator("#silverSidePanel")).to_have_attribute("data-side","left")
     expect(page.locator("#shardid")).to_have_value(shard)
-    assert len(requests)==1, "Retry registered additional evidence"
+    assert len(registrations)==2
+    logout()
+    login("owner")
+    tab("workspace")
+    page.locator('[data-tool="projects"]').click()
+    page.locator("#caseid").select_option(fixture["caseId"])
+    page.locator("#shardid").select_option(shard)
+    page.locator("#master").click()
+    expect(page.locator("#accept")).to_be_visible()
+    page.once("dialog",lambda dialog:dialog.accept())
+    page.locator("#accept").click()
+    expect(page.locator("#shardActionStatus")).to_contain_text("Merit начислен")
+    snapshot=page.evaluate("async w=>(await (await import('./cloud-client.js')).connectCloud(window.supabase.createClient)).snapshot(w)",fixture["workspace"])
+    awards=[entry for entry in snapshot["merit"] if entry["shard_id"]==shard]
+    assert len(awards)==1 and int(awards[0]["amount_cents"])==1000
+    assert next(item for item in snapshot["shards"] if item["id"]==shard)["evidence"]==[registrations[0][1]]
     logout()
     login("outsider")
     expect(page.locator("#spaces option")).to_have_count(1)
