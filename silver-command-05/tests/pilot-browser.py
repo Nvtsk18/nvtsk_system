@@ -66,6 +66,8 @@ with sync_playwright() as pw:
     for width in (320,375,390,430,1440):
         page.set_viewport_size({"width":width,"height":844})
         tab("grid")
+        expect(page.locator("#gridLiveMap")).to_be_visible()
+        page.locator("#gridMapSource").click()
         frame=page.frame_locator("#mapFrame")
         for city in ("map-osnabrueck","map-bodensee"):
             frame.locator(f'[data-map-region="{city}"]').click()
@@ -73,6 +75,8 @@ with sync_playwright() as pw:
             frame.locator("[data-map-site]").first.click()
             expect(frame.locator(".region-details")).to_be_visible()
             frame.locator("[data-close-site]").click()
+        page.locator("#gridMapSource").click()
+        expect(page.locator("#gridLiveMap")).to_be_visible()
         for name in ("workspace","messages","profile","grid"):
             tab(name)
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (width,name)
@@ -91,12 +95,45 @@ with sync_playwright() as pw:
     tab("workspace")
     page.locator('[data-tool="create-case"]').click()
     expect(page.locator("#silverHome")).not_to_be_visible()
-    page.locator("#budget").fill("10000")
+    case_form=page.locator("#gridCaseCreate")
+    expect(case_form).to_be_visible()
+    case_title="Мобильный Case после обрыва"
+    case_form.get_by_label("Название проекта").fill(case_title)
+    case_form.get_by_label("Бюджет, €").fill("100,00")
+    attempts=[]
+    def record_case_request(request):
+        if request.method=="POST" and request.url.endswith("/rest/v1/rpc/grid_network_action"):
+            body=request.post_data_json
+            if body.get("action")=="create_case":
+                attempts.append(body["payload"])
+    page.on("request",record_case_request)
     ctx.set_offline(True)
-    page.locator("#case").click()
-    expect(page.locator("#queueStatus")).to_contain_text("1")
+    page.wait_for_function("()=>!navigator.onLine")
+    case_form.get_by_role("button",name="Сохранить Case").click()
+    expect(case_form.get_by_role("status")).to_contain_text("Отправим при подключении")
+    # Read the persisted intent; never place an operation into storage from the test.
+    draft_key=page.evaluate("""workspace=>Object.keys(localStorage).find(key=>{
+        try { const k=JSON.parse(key); return k[0]==='nvtsk.case.create.v1'&&k[2]===workspace; }
+        catch {return false;}
+    })""",fixture["workspace"])
+    assert draft_key
+    draft=page.evaluate("key=>JSON.parse(localStorage.getItem(key))",draft_key)
+    assert draft["title"]==case_title and draft["budget_cents"]==10000
+    assert attempts==[]
     ctx.set_offline(False)
+    case_option=page.locator(f'#caseid option[value="{draft["case_id"]}"]')
+    expect(case_option).to_have_count(1)
     expect(page.locator("#caseid option")).to_have_count(2)
+    expect(page.locator(f'#gridPublicationCase option[value="{draft["case_id"]}"]')).to_have_text(case_title)
+    assert attempts==[draft],attempts
+    assert page.evaluate("key=>localStorage.getItem(key)",draft_key) is None
+    page.reload()
+    expect(case_option).to_have_count(1)
+    expect(page.locator("#caseid option")).to_have_count(2)
+    assert attempts==[draft],attempts
+    page.remove_listener("request",record_case_request)
+    tab("workspace")
+    page.locator('[data-tool="projects"]').click()
     page.locator("#caseid").select_option(fixture["caseId"])
     page.locator("#member").select_option(fixture["workerId"])
     page.locator("#value").fill("1000")
@@ -113,14 +150,52 @@ with sync_playwright() as pw:
     expect(page.locator("#master")).not_to_be_visible()
     expect(page.locator("#accept")).not_to_be_visible()
     expect(page.locator("#shard")).not_to_be_visible()
-    requests=[]
-    page.on("request",lambda r: requests.append(r.url) if r.url.endswith("/rpc/register_evidence") else None)
+    registrations=[]
+    evidence_rpc="**/rest/v1/rpc/register_evidence"
+    intent_key=page.evaluate("parts=>JSON.stringify(['nvtsk.evidence.v1',...parts])",
+        [fixture["workerId"],fixture["workspace"],fixture["caseId"],shard])
+    def read_intent():
+        return page.evaluate("async k=>(await import('./evidence-intent.mjs')).pendingEvidence(k)",intent_key)
+    def lose_reply(route):
+        operation=route.request.post_data_json["p_operation"]
+        assert read_intent()["operation"]==operation
+        response=route.fetch()
+        assert response.ok
+        registrations.append((operation,response.json()))
+        route.abort("failed")
+    page.route(evidence_rpc,lose_reply)
     page.locator("#evidence").set_input_files(app/"art"/"roof.webp")
+    page.locator("#submit").click()
+    expect(page.locator("#status")).to_contain_text("подключении к интернету")
+    page.unroute(evidence_rpc)
+    assert len(registrations)==1 and not read_intent().get("id")
+    logout()
+    login("outsider")
+    expect(page.locator("#caseid option")).to_have_count(0)
+    logout()
+    login("worker")
+    page.reload()
+    tab("workspace")
+    page.locator('[data-tool="projects"]').click()
+    page.locator("#caseid").select_option(fixture["caseId"])
+    page.locator("#shardid").select_option(shard)
+    expect(page.locator("#uploadStatus")).to_contain_text("незавершённая")
+    page.locator("#evidence").set_input_files(app/"tests"/"fixtures"/"work-report.pdf")
+    page.locator("#submit").click()
+    expect(page.locator("#status")).to_contain_text("исходный файл")
+    page.locator("#evidence").set_input_files(app/"art"/"roof.webp")
+    def record_retry(route):
+        response=route.fetch()
+        assert response.ok
+        registrations.append((route.request.post_data_json["p_operation"],response.json()))
+        route.fulfill(response=response)
+    page.route(evidence_rpc,record_retry)
     upload="**/storage/v1/object/nvtsk-evidence/*"
     page.route(upload,lambda route:route.abort("failed"))
     page.locator("#submit").click()
-    expect(page.locator("#status")).to_contain_text("Evidence upload not confirmed")
+    expect(page.locator("#status")).to_contain_text("Загрузка файла не подтверждена")
     page.unroute(upload)
+    assert len(registrations)==2 and registrations[0]==registrations[1]
     page.locator("#submit").click()
     expect(page.locator("#uploadStatus")).to_contain_text("Фотоотчёт сдан")
     expect(page.locator("#submit")).not_to_be_visible()
@@ -142,7 +217,22 @@ with sync_playwright() as pw:
     page.locator("#returnCase").click()
     expect(page.locator("#silverSidePanel")).to_have_attribute("data-side","left")
     expect(page.locator("#shardid")).to_have_value(shard)
-    assert len(requests)==1, "Retry registered additional evidence"
+    assert len(registrations)==2
+    logout()
+    login("owner")
+    tab("workspace")
+    page.locator('[data-tool="projects"]').click()
+    page.locator("#caseid").select_option(fixture["caseId"])
+    page.locator("#shardid").select_option(shard)
+    page.locator("#master").click()
+    expect(page.locator("#accept")).to_be_visible()
+    page.once("dialog",lambda dialog:dialog.accept())
+    page.locator("#accept").click()
+    expect(page.locator("#shardActionStatus")).to_contain_text("Merit начислен")
+    snapshot=page.evaluate("async w=>(await (await import('./cloud-client.js')).connectCloud(window.supabase.createClient)).snapshot(w)",fixture["workspace"])
+    awards=[entry for entry in snapshot["merit"] if entry["shard_id"]==shard]
+    assert len(awards)==1 and int(awards[0]["amount_cents"])==1000
+    assert next(item for item in snapshot["shards"] if item["id"]==shard)["evidence"]==[registrations[0][1]]
     logout()
     login("outsider")
     expect(page.locator("#spaces option")).to_have_count(1)

@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test silver-command-05/tests/preflight-acceptance.test.cjs
       - run: node silver-command-05/system-engine.test.cjs
       - run: node silver-command-05/tests/adaptive-learning.test.mjs
       - run: node silver-command-05/tests/p1-regression.test.mjs
@@ -75,6 +76,9 @@ jobs:
           node silver-command-05/tests/local-pilot.mjs
           python -m pip install --quiet playwright==1.55.0
           python silver-command-05/tests/pilot-browser.py
+          node silver-command-05/tests/grid-network-real.test.mjs
+          node silver-command-05/tests/shard-review-real.test.mjs
+          python silver-command-05/tests/grid-network-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

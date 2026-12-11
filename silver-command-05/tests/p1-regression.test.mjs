@@ -16,6 +16,14 @@ await assert.rejects(media.upload('c','s',{name:'',type:'image/jpeg',size:10}));
 await assert.rejects(media.upload('c','s',{name:'a.jpg',type:'image/jpeg',size:NaN}));
 assert.equal(calls,0);
 assert.equal(await media.upload('c','s',{name:'a.jpg',type:'image/jpeg',size:10}),'id');
+const photo={name:'roof.webp',type:'image/webp',size:10};
+const intent={operation:crypto.randomUUID(),filename:photo.name};
+const requestsBefore=calls;
+await assert.rejects(media.upload('c','s',photo,null,async operation=>{
+  assert.equal(operation,intent.operation);throw Error('storage is unavailable');
+},intent),/storage is unavailable/);
+assert.equal(calls,requestsBefore,'No server request before an upload intent is durable');
+
 const a=assessCase({grid:{},caseId:'c',logs:[{case_id:'other',confirmed:true,minutes:99},{case_id:'c',confirmed:true,minutes:60}]});
 assert.equal(a.checks.find(x=>x.key==='materials').status,'unknown');
 assert.equal(a.checks.find(x=>x.key==='time').detail.confirmedMinutes,60);

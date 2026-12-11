@@ -7,6 +7,17 @@ export function setupGridNetwork(el,api,context,hooks={}){
  el('atlas').append(network);el('silverHome').append(activity);
  const liveMap=document.createElement('div');liveMap.id='gridLiveMap';liveMap.hidden=true;el('mapPane').prepend(liveMap);
  const demo=el('mapFrame');const demoLabel=demo.previousElementSibling;
+ const mapSwitch=document.createElement('button');
+ mapSwitch.id='gridMapSource';mapSwitch.type='button';mapSwitch.hidden=true;
+ el('mapPane').insertBefore(mapSwitch,liveMap);
+ let training=false;
+ function mapSource(){
+   const demoVisible=training||mapSwitch.hidden;
+   liveMap.hidden=demoVisible;demo.hidden=!demoVisible;if(demoLabel)demoLabel.hidden=!demoVisible;
+   mapSwitch.textContent=training?'Вернуться к рабочим объектам':'Посмотреть учебные объекты';
+   mapSwitch.setAttribute('aria-pressed',String(training));
+ }
+ mapSwitch.addEventListener('click',()=>{training=!training;mapSource();});
  let publicationDraft=null,publicationSelection=null;
  let generation=0, activePreview=null, activeId=null, previewExpanded=false, previewFocus=null,activeRepresentation=null;
  const style=document.createElement('style');
@@ -52,7 +63,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
  const draftStatus=node(form,'p','');draftStatus.setAttribute('role','status');
  const saveDraft=node(form,'button','Сохранить Case');saveDraft.type='submit';saveDraft.className='silver-primary';
  const draftFields=[draftTitle,draftRegion,draftDescription,draftDate,draftBudget];
- let draftScope=null,inflight=false;
+ let draftScope=null,inflight=false,reconnectScope=null;
  function resetDraft(){for(const f of draftFields){f.value='';f.disabled=false;}draftStatus.textContent='';saveDraft.disabled=false;saveDraft.textContent='Сохранить Case';}
  function scope(){const key=context(),workspace=el('spaces').value;if(!key||!workspace)return null;return {key,workspace,actor:JSON.parse(key)[1]};}
  function storageKey(s){return JSON.stringify(['nvtsk.case.create.v1',s.actor,s.workspace]);}
@@ -63,12 +74,17 @@ export function setupGridNetwork(el,api,context,hooks={}){
   if(!allowed){create.hidden=true;draftScope=null;resetDraft();return;}
   if(draftScope!==s.key+':'+s.workspace){draftScope=s.key+':'+s.workspace;resetDraft();try{const p=pending(s);if(p)restore(p);}catch{draftStatus.textContent='Не удалось прочитать сохранённый черновик.';saveDraft.disabled=true;}}
  }
- form.addEventListener('submit',async e=>{e.preventDefault();const s=scope();if(!s||create.dataset.enabled!=='true'||inflight)return;
-  const valid=()=>context()===s.key&&el('spaces').value===s.workspace;
-  inflight=true;saveDraft.disabled=true;let committed=false;
+ const scopeId=s=>s.key+':'+s.workspace;
+ const sameScope=s=>s&&context()===s.key&&el('spaces').value===s.workspace;
+ const canSave=s=>sameScope(s)&&draftScope===scopeId(s)&&create.dataset.enabled==='true';
+ async function saveCase(s,resuming=false){
+  if(!canSave(s)||inflight)return;
+  const valid=()=>sameScope(s);
+  inflight=true;saveDraft.disabled=true;let committed=false,persisted=false;
   try{
    let p=pending(s);
    if(!p){
+    if(resuming)return;
     const money=draftBudget.value.trim().match(/^(\d{1,9})(?:[,.](\d{1,2}))?$/);
     if(!money||!draftTitle.value.trim())throw Error('Введите название и положительный бюджет в евро');
     const cents=Number(money[1])*100+Number((money[2]||'').padEnd(2,'0'));
@@ -77,18 +93,37 @@ export function setupGridNetwork(el,api,context,hooks={}){
     localStorage.setItem(storageKey(s),JSON.stringify(p));
    }
    if(!valid())return;
-   restore(p);saveDraft.disabled=true;draftStatus.textContent='Сохраняем…';
+   if(p.actor!==s.actor||p.workspace!==s.workspace)throw Error('Черновик относится к другому рабочему пространству');
+   persisted=true;restore(p);
+   if(!navigator.onLine){draftStatus.textContent='Case сохранён на устройстве. Отправим при подключении к интернету.';return;}
+   saveDraft.disabled=true;draftStatus.textContent='Сохраняем…';
    const id=await api.createCase(p);if(id!==p.case_id)throw Error('Сохранение не подтверждено');
-   committed=true;localStorage.removeItem(storageKey(s));
+   committed=true;if(pending(s)?.case_id===p.case_id)localStorage.removeItem(storageKey(s));
    if(!valid())return;
    resetDraft();draftStatus.textContent='Case сохранён. Можно настроить публикацию.';
    await hooks.refreshCases?.();if(!valid())return;await refresh();if(!valid())return;
+   if(create.hidden||!create.getClientRects().length)return;
    hooks.goHome?.();const editor=el('gridPublicationEditor');const choice=el('gridPublicationCase');
    if(editor&&choice){editor.open=true;choice.value=id;choice.dispatchEvent(new Event('change'));editor.scrollIntoView({block:'start'});}
-  }catch(err){if(valid()){draftStatus.textContent=committed?'Case сохранён. Обновите Workspace.':(err.message||'Не удалось сохранить Case');}}
-  finally{inflight=false;if(valid())saveDraft.disabled=false;}
- });
- function clear(){publicationDraft=null;publicationSelection=null;closePreview(false);create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();demo.hidden=false;if(demoLabel)demoLabel.hidden=false;el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
+  }catch(err){if(valid()){draftStatus.textContent=committed?'Case сохранён. Обновите Workspace.':(persisted&&!navigator.onLine?'Case сохранён на устройстве. Отправим при подключении к интернету.':err.message||'Не удалось сохранить Case');}}
+  finally{
+   inflight=false;if(valid())saveDraft.disabled=false;
+   const retry=reconnectScope;reconnectScope=null;
+   if(canSave(retry)&&navigator.onLine)void saveCase(retry,true);
+  }
+ }
+ form.addEventListener('submit',e=>{e.preventDefault();void saveCase(scope());});
+ async function resumeCase(s=scope()){
+  if(!sameScope(s)||!navigator.onLine)return;
+  try{if(!pending(s))return;}catch{return;}
+  if(!canSave(s))await refresh();
+  if(!canSave(s))return;
+  if(inflight){reconnectScope=s;return;}
+  await saveCase(s,true);
+ }
+ window.addEventListener('online',()=>void resumeCase());
+
+ function clear(){publicationDraft=null;publicationSelection=null;closePreview(false);create.hidden=true;create.dataset.enabled='false';draftScope=null;resetDraft();generation++;busy(false);network.hidden=activity.hidden=liveMap.hidden=true;network.replaceChildren();activity.replaceChildren();liveMap.replaceChildren();mapSwitch.hidden=true;training=false;mapSource();el('silverGridHint').textContent='Карта возможностей · учебный режим. Сеть недоступна.';}
  async function refresh(){
   const key=context();if(!key){clear();return;}
   const current=++generation;busy(true);
@@ -97,7 +132,7 @@ export function setupGridNetwork(el,api,context,hooks={}){
   if(!data||!Array.isArray(data.listings)||!Array.isArray(data.recent)||!Array.isArray(data.applications)||!Array.isArray(data.representations)){clear();return;}
   syncDraft(data);
   const previousId=activeId,previousExpanded=previewExpanded;activePreview=null;
-  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=liveMap.hidden=false;demo.hidden=true;if(demoLabel)demoLabel.hidden=true;el('silverGridHint').textContent='Открытые проекты · выбирайте позицию на карте или в списке.';
+  network.replaceChildren();activity.replaceChildren();network.hidden=activity.hidden=false;mapSwitch.hidden=false;mapSource();el('silverGridHint').textContent='Открытые проекты · выбирайте позицию на карте или в списке.';
   for(const b of el('caseLinks').querySelectorAll('[data-case-id]')){const c=(data.owned_cases||[]).find(c=>c.id===b.dataset.caseId);if(c?.title)b.textContent=c.title;}
   const openers=new Map();
   const error=node(network,'p','');error.setAttribute('role','status');
@@ -259,5 +294,5 @@ export function setupGridNetwork(el,api,context,hooks={}){
   for(const x of data.incoming||[])renderIncoming(activity,x);
   busy(false);
  }
- return {refresh,clear};
+ return {refresh,clear,resumeCase};
 }

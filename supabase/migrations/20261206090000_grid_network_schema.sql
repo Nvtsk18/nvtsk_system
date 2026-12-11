@@ -1,5 +1,3 @@
--- REVIEW CANDIDATE ONLY. Not a migration. No automatic deployment.
--- Minimal schema; access via RPC contract in grid-network-api.mjs after authorization review.
 create schema if not exists grid_private;
 revoke all on schema grid_private from public,anon,authenticated;
 create table grid_private.listings(
@@ -39,7 +37,3 @@ alter table grid_private.roles enable row level security;
 alter table grid_private.views enable row level security;
 alter table grid_private.applications enable row level security;
 revoke all on all tables in schema grid_private from public,anon,authenticated;
--- Deny by default. Do not grant direct table access. Next migration must implement
--- authenticated snapshot/action RPC, verify organizer and representative against current
--- membership, lock listing and role before capacity check, and redact hidden listing
--- descriptions. Approved does not grant source workspace membership.

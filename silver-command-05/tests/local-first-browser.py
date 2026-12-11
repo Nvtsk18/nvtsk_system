@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
+from preflight_browser import check_atomicity_and_privacy
 
 root=Path(__file__).resolve().parents[2]
 out=Path(os.environ.get("QA_IMAGES","/tmp/nvtsk-visual"));out.mkdir(parents=True,exist_ok=True)
@@ -69,6 +70,8 @@ with sync_playwright() as pw:
         expect(page.locator('#app')).to_contain_text('QA Roof')
         page.evaluate("navigator.serviceWorker.ready")
         page.wait_for_function("!!navigator.serviceWorker.controller",timeout=25000)
+        if width==390:
+            check_atomicity_and_privacy(browser,url)
         server.shutdown()
         server.server_close()
         page.reload(wait_until='domcontentloaded')

@@ -5,18 +5,21 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#101316">
   <meta name="nvtsk-google-client-id" content="451719459330-r6l56lqrooehtm276f6rspgr8r6eip5c.apps.googleusercontent.com">
-  <meta name="application-version" content="120-rc.1">
+  <meta name="application-version" content="120-rc13.1-local">
   <title>NVTSK SYSTEM · Silver Command</title>
   <meta name="description" content="Рабочее пространство монтажных бригад NVTSK SYSTEM.">
   <link rel="icon" href="art/nvtsk-approved.webp">
   <link rel="stylesheet" href="workspace-layout.css?v=113">
   <link rel="stylesheet" href="silver-dna.css?v=113">
-  <link rel="stylesheet" href="grid.css?v=119">
-  <script src="model.js?v=120" defer></script>
+  <link rel="stylesheet" href="grid.css?v=124">
+  <script src="adaptive-events.js?v=121" defer></script>
+  <script src="merit-engine.js?v=121" defer></script>
+  <script src="work-operations.js?v=121" defer></script>
+  <script src="model.js?v=121" defer></script>
   <script src="pv-project-card-v62.js?v=74" defer></script>
   <script src="case-estimate.js?v=115" defer></script>
-  <script src="training-maps.js?v=119" defer></script>
-  <script src="app.js?v=120" defer></script>
+  <script src="training-maps.js?v=121" defer></script>
+  <script src="app.js?v=124" defer></script>
 </head>
 <body>
   <a class="skip" href="#app" onclick="event.preventDefault();document.getElementById('app').focus()">К содержимому</a>
@@ -26,6 +29,24 @@
   </header>
   <main id="app" tabindex="-1"><p role="status" class="loading">Загрузка рабочего пространства…</p></main>
   <nav id="nav" aria-label="Основная навигация" hidden>
+    <div class="home-switch" role="group" aria-label="Режимы главной" hidden>
+      <button type="button" class="home-context-control home-desktop-primary" data-home-panel-toggle="primary" aria-label="Объект и профиль" aria-controls="home-primary-panel" aria-expanded="false">☰</button>
+      <button type="button" data-home-section="0" aria-controls="home-mode-0" aria-pressed="false">Профиль</button>
+      <button type="button" data-home-section="1" aria-controls="home-mode-1" aria-pressed="true">Карта</button>
+      <button type="button" data-home-section="2" aria-controls="home-mode-2" aria-pressed="false">GRID</button>
+      <button type="button" data-home-section="3" aria-controls="home-mode-3" aria-pressed="false">Задачи</button>
+      <button type="button" class="home-context-control" data-home-panel-toggle="secondary" aria-label="Чаты и действия" aria-controls="home-secondary-panel" aria-expanded="false"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 5h14v11H10l-5 4v-4H3V5h2Z"/><path d="M7 9h10M7 12h7"/></svg></button>
+    </div>
+    <div class="field-dock">
+      <details><summary data-home-primary-mobile aria-label="Быстрые действия">☰</summary><div>
+        <button data-route="dashboard">Главная</button><button data-route="grid">Grid</button><button data-route="projects">Проекты</button>
+        <button data-route="lager">Склад</button><button data-route="messenger">Сообщения</button><button data-route="skills">Навыки</button>
+      </div></details>
+      <details><summary class="dock-create" aria-label="Создать">+</summary><div>
+        <button data-action="new-case">Создать Case</button><button data-action="new-shard">Создать Shard</button>
+      </div></details>
+      <button data-route="settings" aria-label="Настройки">⚙</button>
+    </div>
     <div class="nav-brand"><img src="art/nvtsk-approved.webp" alt="" width="46" height="42"><div><b>NVTSK</b><small>SYSTEM</small></div></div>
     <div class="nav-primary">
       <span class="nav-label">Рабочее пространство</span>
@@ -39,7 +60,7 @@
       <button type="button" data-route="tasks"><span class="nav-glyph"></span><span>Задачи и приёмка</span></button>
       <button type="button" data-route="pulse"><span class="nav-glyph"></span><span>Project Pulse</span></button>
       <button type="button" data-route="finance"><span class="nav-glyph"></span><span>Финансы</span></button>
-      <button type="button" data-route="merit"><span class="nav-glyph"></span><span>Merit Passport</span></button>
+      <button type="button" data-route="merit"><span class="nav-glyph"></span><span>Merit</span></button>
       <button type="button" data-route="analytics"><span class="nav-glyph"></span><span>Аналитика</span></button>
       <span class="nav-label">Управление</span>
       <button type="button" data-route="settings"><span class="nav-glyph"></span><span>Настройки</span></button>

@@ -1,6 +1,3 @@
-
--- QA candidate only; apply after grid-network-schema-draft.sql on isolated DB.
-begin;
 drop index grid_private.one_live_application;
 create unique index grid_one_application on grid_private.applications(listing_id,role_id,kind,representative);
 alter table grid_private.applications add column representative_label text not null default '';
@@ -128,4 +125,3 @@ revoke all on all functions in schema grid_private from public,anon,authenticate
 revoke all on function public.grid_network_snapshot(),public.grid_network_action(text,jsonb) from public,anon,authenticated;
 grant execute on function public.grid_network_snapshot(),public.grid_network_action(text,jsonb) to authenticated;
 notify pgrst,'reload schema';
-commit;

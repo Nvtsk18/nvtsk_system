@@ -1,5 +1,3 @@
--- Isolated QA candidate. Not a production migration.
-begin;
 alter table public.shards add column review_revision integer not null default 0 check(review_revision>=0), add column review_note text check(length(review_note)<=2000);
 create table public.shard_review_history(
  shard_id uuid not null references public.shards(id),
@@ -57,4 +55,3 @@ end $$;
 revoke all on function public.shard_review_action(uuid,uuid,uuid,integer,text,text,jsonb,text,text) from public,anon,authenticated;
 grant execute on function public.shard_review_action(uuid,uuid,uuid,integer,text,text,jsonb,text,text) to authenticated;
 notify pgrst,'reload schema';
-commit;
