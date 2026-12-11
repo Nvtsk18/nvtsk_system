@@ -896,10 +896,26 @@ function communityStats(c){
   if(accepted>=3)badges.push(["award","Надёжный партнёр"]);
   return {accepted,assigned:owned.length,done,verified,tasks:tasks.length,projects:projects.size,xp,next,percent,badges,level:communityLevel(xp)};
 }
-function memberAvatar(c,large=false){
-  return '<span class="community-avatar'+(large?" is-large":"")+'">'+(c.avatar?'<img src="'+esc(c.avatar)+'" alt="">':'<span>'+esc(displayMemberName(c).trim().slice(0,1).toUpperCase())+'</span>')+'</span>';
+// Local, fictional artwork for the isolated ALPHA LAB only.
+function labPortrait(c){
+ const n=c.id==="lead"?0:Number((c.id||"").replace(/^lab-m/,""))||0;
+ const colors=["#416a94","#756087","#3c7771","#ad8052","#526780"];
+ const skin=["#dfb192","#b97e59","#e5c4a6","#91634d","#c79672"];
+ const hair=["#29303b","#44352e","#665144","#171f29"];
+ const bg=colors[n%colors.length],tone=skin[(n*3)%skin.length],h=hair[n%hair.length];
+ const hat=n%4===0||n%4===1;
+ const art='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="16" fill="'+bg+'"/><circle cx="76" cy="21" r="35" fill="#fff" opacity=".08"/><path d="M6 96Q9 72 32 67L48 76 64 67Q87 72 90 96" fill="#263440"/><path d="M38 66V57H58V66L48 78Z" fill="'+tone+'"/><ellipse cx="48" cy="43" rx="21" ry="26" fill="'+tone+'"/><path d="M27 41Q23 10 49 13Q75 13 69 42L64 29 33 29Z" fill="'+h+'"/>'+(hat?'<path d="M23 33Q24 10 48 9Q72 10 73 33Z" fill="'+(n%2?"#d9e1e7":"#e3b35e")+'"/><rect x="20" y="30" width="56" height="6" rx="3" fill="#c8d3dc"/>':'')+'<path d="M36 43h5m14 0h5" stroke="#263039" stroke-width="2.5" stroke-linecap="round"/><path d="M43 57q5 4 10 0" fill="none" stroke="#774e43" stroke-width="2" stroke-linecap="round"/>'+(n%3===0?'<path d="M27 45Q30 67 48 69Q66 67 69 45L60 59Q48 65 36 59Z" fill="'+h+'" opacity=".8"/>':'')+'<path d="M20 78l8 18m48-18-8 18" stroke="#a8bac9" stroke-width="4" opacity=".65"/></svg>';
+ return "data:image/svg+xml,"+encodeURIComponent(art);
 }
-
+function memberAvatar(c,large=false){
+ const image=c.avatar||(lab?labPortrait(c):"");
+ return '<span class="community-avatar'+(large?" is-large":"")+'">'+(image?'<img src="'+esc(image)+'" alt="">':'<span>'+esc(displayMemberName(c).trim().slice(0,1).toUpperCase())+'</span>')+'</span>';
+}
+function labProfileCover(c){
+ if(!lab)return "art/hero.webp";
+ const n=c.id==="lead"?0:Number((c.id||"").replace(/^lab-m/,""))||0;
+ return ["art/bodensee-pv.webp","art/roof.webp","art/command-office.webp","art/store.webp","art/hero.webp"][n%5];
+}
 function teamsWorkspace() {
   const people = new Map(state.crew.map(person=>[person.id,person]));
   const cards = state.teams.map(team => {
@@ -1016,7 +1032,7 @@ function memberProfile(id){
  const leadLabel="";
  const captainNote="";
  return '<div class="community community-profile"><button class="back" data-route="grid/people">← Сообщество</button>'+
- '<section class="community-profile-hero"><div class="community-profile-cover"><img src="art/hero.webp" alt="PV-панели" loading="lazy"></div>'+
+ '<section class="community-profile-hero"><div class="community-profile-cover"><img src="'+esc(labProfileCover(c))+'" alt="" loading="lazy"></div>'+
  '<div class="community-profile-summary">'+memberAvatar(c,true)+
  '<div><small>'+(captain?esc(activeWorkspace().name)+' · COMPANY PROFILE':'NVTSK MEMBER · '+esc(st.level))+'</small>'+alphaLabel(c)+'<h1>'+esc(displayMemberName(c))+'</h1><p>'+esc(c.headline||displayRole(c))+'</p><span>'+esc(c.location||"Город не указан")+'</span>'+leadLabel+'</div>'+
  (own?button("Редактировать профиль","edit-profile",c.id):"")+'</div></section>'+
@@ -1629,7 +1645,7 @@ function alphaLabPage(){
  if(!lab)return heading("Nvtsk System")+lobbySection("ALPHA LAB · Изолированная среда","",'<p>Тестовые участники, проекты и финансы хранятся отдельно от рабочего аккаунта.</p>'+button("Запустить лабораторию","sandbox"));
  const report=state.labReport||{operations:0,checks:[],groups:[]},fs=state.cases.map(c=>NVModel.financialCase(state,c.id));
  const metrics=[["Участники",state.crew.length],["Бригады",state.teams.length],["Активные Case",fs.filter(f=>!f.settled).length],["Закрытые Case",fs.filter(f=>f.settled).length],["Shards",state.shards.length],["Аренды",(state.rentals||[]).length]];
- return '<div class="nv103-lobby"><section class="panel nv112-labhero"><small>ALPHA LAB · Тестовая среда</small><h1>Nvtsk System</h1><p>Без реальных денег, пользователей и начислений. Меняйте тестового участника, проверяйте его задания и расчёты.</p><div class="nv104-grid">'+metrics.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join("")+'</div><label>Смотреть от имени участника<select id="nv112-lab-actor">'+state.crew.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===state.actor?"selected":"")+'>'+esc(c.name+" · "+(c.company||""))+'</option>').join("")+'</select></label><div class="nv104-actions">'+lobbyLink("dashboard","Главная")+lobbyLink("projects","Проекты")+lobbyLink("merit","Паспорт Merit")+lobbyLink("member/"+state.actor,"Профиль")+lobbyLink("grid/demo","История сделки в Grid")+lobbyLink("grid","Grid")+lobbyLink("lager","Склад")+'</div></section>'+lobbySection("Автоматический прогон · "+report.operations+" операций",button("Сбросить и прогнать снова","lab-reset"),'<p class="hint">Отчёт первоначального сценария, не непрерывный мониторинг. После ручных изменений нажмите сброс для повторного прогона.</p>'+report.checks.map(x=>'<div class="taskrow"><strong>'+esc(x.name)+'</strong><span class="nv112-ok">'+(x.ok?"✓":"Ошибка")+'</span></div>').join(""))+lobbySection("Совместные проекты · прототип Alliance","",report.groups.map(g=>{const c=state.cases.find(x=>x.id===g.caseId);return c?lobbyRow("case/"+c.id,c.title,g.teamIds.map(id=>state.teams.find(t=>t.id===id)?.name||id).join(" + "),"Открыть"):""}).join("")+'<p class="hint">Схема нескольких бригад внутри Case. Самостоятельные компании и межфирменные соглашения пока не реализованы.</p>')+meritPassportPanel(state.actor)+'</div>';
+ return '<div class="nv103-lobby"><section class="panel nv112-labhero"><small>ALPHA LAB · Тестовая среда</small><h1>Nvtsk System</h1><p>Без реальных денег, пользователей и начислений. Меняйте тестового участника, проверяйте его задания и расчёты.</p><div class="nv104-grid">'+metrics.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join("")+'</div><label>Смотреть от имени участника<select id="nv112-lab-actor">'+state.crew.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===state.actor?"selected":"")+'>'+esc(c.name+" · "+(c.company||""))+'</option>').join("")+'</select></label><div class="nv104-actions">'+lobbyLink("dashboard","Главная")+lobbyLink("projects","Проекты")+lobbyLink("merit","Паспорт Merit")+lobbyLink("member/"+state.actor,"Профиль")+lobbyLink("grid/demo","История сделки в Grid")+lobbyLink("grid","Grid")+lobbyLink("lager","Склад")+'</div></section>'+lobbySection("Тестовые профили","",'<div class="community-profile-grid">'+state.crew.map(c=>'<button class="community-profile-project" data-route="member/'+esc(c.id)+'">'+memberAvatar(c)+'<span><strong>'+esc(displayMemberName(c))+'</strong><small>'+esc(c.headline||displayRole(c))+'</small></span><b>›</b></button>').join("")+'</div>')+lobbySection("Автоматический прогон · "+report.operations+" операций",button("Сбросить и прогнать снова","lab-reset"),'<p class="hint">Отчёт первоначального сценария, не непрерывный мониторинг. После ручных изменений нажмите сброс для повторного прогона.</p>'+report.checks.map(x=>'<div class="taskrow"><strong>'+esc(x.name)+'</strong><span class="nv112-ok">'+(x.ok?"✓":"Ошибка")+'</span></div>').join(""))+lobbySection("Совместные проекты · прототип Alliance","",report.groups.map(g=>{const c=state.cases.find(x=>x.id===g.caseId);return c?lobbyRow("case/"+c.id,c.title,g.teamIds.map(id=>state.teams.find(t=>t.id===id)?.name||id).join(" + "),"Открыть"):""}).join("")+'<p class="hint">Схема нескольких бригад внутри Case. Самостоятельные компании и межфирменные соглашения пока не реализованы.</p>')+meritPassportPanel(state.actor)+'</div>';
 }
 function render(){
  networkRelease();
