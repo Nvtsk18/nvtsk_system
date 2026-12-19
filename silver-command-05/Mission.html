@@ -1,0 +1,32 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NVTSK · Stockach</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050609;color:#edf2f7;font:16px system-ui}main{max-width:510px;margin:auto;background:#101419;min-height:100svh;display:flex;flex-direction:column}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:16px 20px;border-bottom:1px solid #53606c;letter-spacing:2px;font-size:12px}button,a{color:inherit;background:none;border:0;font:inherit;cursor:pointer;text-decoration:none}b{font-weight:850}header b{font:italic 950 22px Arial;letter-spacing:-1px}small,aside{color:#bac5d1;font-size:11px;letter-spacing:1.6px}figure{position:relative;margin:0;flex:1;min-height:330px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#34414e,#0b0e13 86%)}svg{position:absolute;width:100%;height:100%}#target{filter:drop-shadow(0 0 7px #edba58)}#track{filter:drop-shadow(0 0 5px #c7dfff)}article{padding:20px 22px 26px;background:linear-gradient(145deg,#2c333b,#11151b 42%);border-top:1px solid #aeb8c2}h1{font-size:32px;letter-spacing:-1px;margin:6px 0}p{color:#c1cbd5;margin:6px 0 18px}.cta,.turn{background:linear-gradient(172deg,#fff,#a7b3bf 68%,#ecf1f7);color:#10151b;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);padding:16px;font-weight:800}.cta{width:100%;font-size:17px}.turn{position:absolute;top:15px;left:5%;font-size:22px}.point{position:absolute;bottom:15px;left:18px;background:#0b0d12cc;padding:8px}footer{margin-top:16px;font-size:13px;color:#c5cfda}.task{padding:14px 0;border-bottom:1px solid #424c56;display:flex;align-items:center;gap:12px}.active:before{content:'';width:7px;height:7px;border-radius:50%;background:#ffcf77;box-shadow:0 0 9px #edb454}.task:last-of-type{margin-bottom:20px}progress{width:100%;accent-color:silver}img{width:80px;height:60px;object-fit:cover}input{width:100%;padding:12px 0}button:active{opacity:.7}
+</style>
+<main><header><b>N ⁄ GRID</b><small>ПИЛОТ · 01</small><button id="reset">Сначала</button></header><figure id="map"></figure><article id="panel" aria-live="polite"></article></main>
+<script>
+const map=document.querySelector('#map'),panel=document.querySelector('#panel');
+let step=0,photos={},seed=5;
+const tasks=['Разгрузка','Фото до монтажа','Монтаж модулей','Фото после монтажа'];
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+function scene(drive){
+seed=5;let blocks='';
+for(let x=-518;x<850;x+=90)for(let y=-282;y<900;y+=75){
+blocks+='<rect x="'+x+'" y="'+y+'" width="85" height="70" fill="#141b22" stroke="#65707c"/>';
+for(let k=0;k<8;k++)blocks+='<rect x="'+(x+6+k%4*19)+'" y="'+(y+6+Math.floor(k/4)*30)+'" width="13" height="'+(10+rand()*16)+'" fill="#'+(rand()>.5?'35404b':'242e38')+'"/>'}
+return `<svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="metal"><stop stop-color="#89929e"/><stop offset=".48" stop-color="white"/><stop offset=".51" stop-color="#8998a7"/><stop offset="1" stop-color="#e6ebf0"/></linearGradient></defs>
+<g transform="rotate(${drive?0:-27} 200 200)" opacity=".8">${blocks}</g>
+<path d="M-5 80 Q100 200 410 122 M-10 350 Q140 220 410 310 M30 -20 Q220 80 85 450" fill="none" stroke="#828e99" stroke-width="3"/>
+<path d="M200 440V270Q200 240 230 240H302V-15" stroke="#12181e" stroke-width="22" fill="none"/>
+${drive?`<path id="track" d="M200 350V270Q200 240 230 240H302V146" fill="none" stroke="#e6f3ff" stroke-width="7"/><path d="M200 302L177 362L200 350L223 362Z" fill="url(#metal)" stroke="white"/>`:'<text x="30" y="270" fill="#b8c2cc" font-size="12">Wahlwies</text>'}
+<g id="target" transform="translate(302 145)"><circle r="9" stroke="#e7bc70" fill="#fff"/><path d="M0 -7L-26 -34L0 -60L26 -34Z" fill="#12171c" stroke="white" stroke-width="2"/><text x="-9" y="-26" font-size="22" font-weight="900" fill="white">N</text></g><text x="195" y="154" fill="white" font-size="21" font-weight="700">Stockach</text></svg>${drive?'<div class="turn">↱　300 м</div>':''}<small class="point">ДЕМО · СХЕМА БЕЗ GPS</small>`}
+function render(){
+map.hidden=step>1;map.style.display=step>1?'none':'block';map.innerHTML=step<2?scene(step===1):'';
+const i=step-2,photo=i===1||i===3;
+let body=step===0?'<aside>МИССИЯ 01　/　DC MONTAGE</aside><h1>Stockach</h1><p>Монтаж модулей · 20 кВт · 4 человека</p>':step===1?'<aside>В ПУТИ　/　STOCKACH</aside><h1>2,4 км　·　6 мин</h1><p>Симуляция поездки без навигации</p>':`<aside>STOCKACH　/　ДЕМО</aside><h1>${i===4?'Готово к приёмке':'Монтаж модулей'}</h1><p>${i} из 4 этапов · 20 кВт</p><progress value="${i}" max="4"></progress>${tasks.map((t,j)=>`<div class="task ${j===i?'active':''}">${j<i?'✓':j===i?'':'○'} ${t}${photos[j]?'<img alt="Фото этапа" src="'+photos[j]+'">':''}</div>`).join('')}${photo?'<input aria-label="Фото этапа" type="file" accept="image/*"><p>До 10 МБ · только на этом устройстве до перезагрузки</p>':''}`;
+panel.innerHTML=body+'<button class="cta">'+['Принять миссию　↗','Я на объекте','Разгрузка завершена','Добавить фото до','Монтаж завершён','Добавить фото после','Завершить демо'][step]+'</button><footer><button id="back">‹ Назад</button><span>NVTSK　/　SILVER</span></footer>';
+panel.querySelector('.cta').onclick=()=>{if(photo){const f=panel.querySelector('input');if(!f.files.length)return f.click();let file=f.files[0];if(!file.type.startsWith('image/')||file.size>10485760)return alert('Выбери изображение до 10 МБ');photos[i]=URL.createObjectURL(file)}if(step===6)return resetDemo();step++;render()};
+if(!step)panel.querySelector('#back').hidden=true;panel.querySelector('#back').onclick=()=>{if(!step)return history.back();step--;if(photos[step-2]){URL.revokeObjectURL(photos[step-2]);delete photos[step-2]}render()};
+}
+function resetDemo(){Object.values(photos).forEach(url=>URL.revokeObjectURL(url));photos={};step=0;render()}
+document.querySelector('#reset').onclick=resetDemo;render()
+</script></html>
