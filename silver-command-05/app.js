@@ -1114,7 +1114,7 @@ function gridMasthead(route, counts) {
     return `<header class="grid-mast-compact">${gridLink(gridPath("all"),icon("grid")+" Grid")}<span>${esc(route.section.label)}</span></header>`;
   }
   return `<header class="grid-mast">
-    <div class="grid-mast-body"><span class="grid-signature">МУЛЬТИВСЕЛЕННАЯ NVTSK</span><h1>Grid</h1>
+    <div class="grid-mast-body"><span class="grid-signature">МУЛЬТИВСЕЛЕННАЯ NVTSK</span><h1>Grid</h1><a style="color:#e1e8ef;text-decoration:underline" href="./Mission.html">Миссия · Stockach (демо) ↗</a>
     <p>Здесь встречаются люди,<br>объекты и сделки.</p></div>
     <div class="grid-metrics" aria-label="Связи рабочего пространства">${stats}${lab?'<a class="grid-demo-entry" href="#grid/demo" aria-label="Демо: история одной сделки"><span>Демо</span>'+icon("open")+'</a>':""}</div>
   </header>`;
